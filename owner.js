@@ -8,7 +8,7 @@ function message(s){$('message').textContent=s;}
 function showShell(){if($('private').hidden){$('private').hidden=false;$('loginPanel').hidden=true;$('pendingPanel').hidden=true;$('logout').hidden=false;}}
 const supportText=config.supportPhone.replace(/^(\d{3})(\d{3,4})(\d{4})$/,'$1-$2-$3');
 const RPC_MISSING=['PGRST202','42883'];
-async function rpc(name,args){const r=await client.rpc(name,args);if(r.error){if(RPC_MISSING.includes(r.error.code))throw new Error('서버 연동 준비 중입니다. 관리자에게 서버 업데이트를 요청해 주세요.');if(name==='gw_delete_account')throw new Error('수리 관리와 연결된 계정은 서울마우스 010-3100-4361로 계정 삭제를 요청해 주세요.');throw new Error('조회·저장에 실패했습니다. 로그인과 연결 상태를 확인해 주세요.');}return r.data;}
+async function rpc(name,args){const r=await client.rpc(name,args);if(r.error){if(RPC_MISSING.includes(r.error.code))throw new Error('서버 연동 준비 중입니다. 관리자에게 서버 업데이트를 요청해 주세요.');if(name==='gw_delete_account'&&String(r.error.message||'').includes('사업자등록증 삭제'))throw new Error('사업자등록증 파일 삭제 후 탈퇴할 수 있습니다. 서울마우스 '+supportText+'로 요청해 주세요.');if(name==='gw_delete_account')throw new Error('수리 관리와 연결된 계정은 서울마우스 010-3100-4361로 계정 삭제를 요청해 주세요.');throw new Error('조회·저장에 실패했습니다. 로그인과 연결 상태를 확인해 주세요.');}return r.data;}
 
 /* ── 사업자등록증 확인 (가입 승인제) ─────────────────────────────────────── */
 const BUCKET='biz-docs',MAX_DOC=5*1024*1024,DOC_EXT=/\.(jpe?g|png|webp|pdf)$/i;
@@ -130,13 +130,14 @@ async function review(r,status){
 
 /* ── 화면 상태 ───────────────────────────────────────────────────────────── */
 function clear(){generation++;clearTimeout(timer);$('private').hidden=true;$('pendingPanel').hidden=true;$('loginPanel').hidden=false;$('logout').hidden=true;$('erp').hidden=true;$('adminApprovalPanel').hidden=true;for(const id of ['cards','months','devices','adminList'])$(id).replaceChildren();$('storeName').value='';$('password').value='';$('verifyDoc').value='';$('verifyDocInfo').hidden=true;$('verifyDocPreview').hidden=true;$('verifyBizNo').value='';$('verifyStore').value='';if(window.NativeOwner)NativeOwner.clearSession();}
-async function load(){const current=++generation;clearTimeout(timer);const {data:{session}}=await client.auth.getSession();if(!session){clear();return 'signed-out';}const year=Number($('year').value);if(!Number.isInteger(year)||year<2020||year>2100){message('연도를 확인해 주세요.');return 'error';}
+async function load(){const current=++generation;clearTimeout(timer);const {data:{session}}=await client.auth.getSession();if(current!==generation)return 'stale';if(!session){clear();return 'signed-out';}const year=Number($('year').value);if(!Number.isInteger(year)||year<2020||year>2100){message('연도를 확인해 주세요.');return 'error';}
  if(window.NativeOwner&&session.user?.id)NativeOwner.saveSession(JSON.stringify({uid:session.user.id,access:session.access_token,refresh:session.refresh_token}));
  const ver=await verificationStatus();if(current!==generation)return 'stale';
+ if(!ver.supported||ver.error){$('private').hidden=true;$('loginPanel').hidden=true;$('pendingPanel').hidden=false;$('logout').hidden=false;$('erp').hidden=true;$('adminApprovalPanel').hidden=true;$('verifyForm').hidden=true;$('pendingRefresh').hidden=false;$('pendingTitle').textContent='승인 상태를 확인할 수 없습니다';$('pendingMessage').textContent='잠시 후 승인 상태 새로고침을 눌러 주세요.';message('승인 상태 확인에 실패해 장부를 표시하지 않습니다.');return 'error';}
  const info=ver.data||{},isOps=info.is_operator===true;
  if(ver.supported&&info.status==='pending'&&!isOps){showPending(info,'pending');return 'pending';}
  if(ver.supported&&info.status==='rejected'&&!isOps){showPending(info,'rejected');return 'rejected';}
- if(ver.supported&&!info.status&&!isOps&&recentSignup(session.user)){showPending(null,'missing');return 'missing';}
+ if(ver.supported&&!info.status&&!isOps){showPending(null,'missing');return 'missing';}
  const data=await rpc('gw_read',{p_year:year}).catch(e=>{if(window.NativeOwner){const raw=NativeOwner.readCached(year);if(raw){const cached=JSON.parse(raw);cached.offline=true;return cached;}}throw e;});if(current!==generation)return 'stale';
  if(window.NativeOwner&&!data.offline)NativeOwner.saveCache(JSON.stringify({year,data}));
  showShell();
