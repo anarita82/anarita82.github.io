@@ -75,18 +75,8 @@ function kst(iso: string): string {
 }
 
 function buildMessage(row: Row) {
-  const store = (row.store_name ?? '').trim() || '이름 없는 매장';
-  const title = '🏪 서울마우스 · 새 가입 승인 요청';
-  const lines = [
-    `매장: ${store}`,
-    `사업자번호: ${bizNoText(row.biz_no)}`,
-    `이메일: ${row.email ?? '-'}`,
-    `신청: ${kst(row.created_at)}`,
-    '',
-    '사업자등록증을 확인하고 승인 또는 반려해 주세요.',
-    ADMIN_URL,
-  ];
-  return { title, body: lines.join('\n') };
+  // Never send applicant identity or business numbers to external push providers.
+  return {title:'서울마우스 · 새 가입 승인 요청',body:'새 사업자 확인 신청이 있습니다. 로그인한 관리자 화면에서 확인해 주세요.\n'+ADMIN_URL};
 }
 
 // ---------------------------------------------------------------- ntfy.sh
@@ -109,8 +99,8 @@ async function sendNtfy(title: string, body: string): Promise<string> {
     }),
   });
   const text = await res.text();
-  if (!res.ok) throw new Error(`ntfy ${res.status}: ${text.slice(0, 300)}`);
-  return text.slice(0, 200);
+  if (!res.ok) throw new Error('ntfy delivery failed');
+  return 'accepted';
 }
 
 // ------------------------------------------------------------- telegram
@@ -127,8 +117,8 @@ async function sendTelegram(title: string, body: string): Promise<string> {
     }),
   });
   const text = await res.text();
-  if (!res.ok) throw new Error(`telegram ${res.status}: ${text.slice(0, 300)}`);
-  return text.slice(0, 200);
+  if (!res.ok) throw new Error('telegram delivery failed');
+  return 'accepted';
 }
 
 Deno.serve(async (req: Request) => {
@@ -158,7 +148,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: row, error } = await admin
     .from('gw_verifications')
-    .select('user_id,email,store_name,biz_no,status,created_at,notified_at')
+    .select('user_id,status,created_at,notified_at')
     .eq('user_id', userId)
     .maybeSingle<Row>();
   if (error) return json({ ok: false, error: '신청을 읽지 못했습니다.', detail: error.message }, 500);
@@ -200,8 +190,8 @@ Deno.serve(async (req: Request) => {
   // 모든 채널이 실패하면 다음 시도에서 다시 보낼 수 있게 선점을 풉니다.
   if (!Object.keys(sent).length) {
     await admin.from('gw_verifications').update({ notified_at: null }).eq('user_id', userId);
-    return json({ ok: false, error: '알림 발송에 실패했습니다.', failed }, 502);
+    return json({ ok: false, error: '알림 발송에 실패했습니다.', failed: Object.keys(failed) }, 502);
   }
 
-  return json({ ok: true, channels: Object.keys(sent), failed, sent });
+  return json({ ok: true, channels: Object.keys(sent), failed: Object.keys(failed) });
 });

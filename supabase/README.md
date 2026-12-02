@@ -44,6 +44,7 @@ curl -d "서울마우스 알림 테스트" https://ntfy.sh/<정한토픽>
 
 1. Supabase 대시보드 → **SQL Editor** → **New query**
 2. `01_supabase_setup.sql` **전체를 붙여넣고** → **Run**
+3. 반드시 `03_security_hardening.sql`도 실행하세요. 승인 검사는 화면이 아니라 장부 API와 PC 업로드에서 강제합니다. 초기 SQL을 다시 실행했다면 보안 SQL도 다시 적용하세요.
 3. 성공 메시지(`Success. No rows returned`) 확인
 
 이 파일이 만드는 것:
@@ -126,7 +127,7 @@ supabase functions deploy notify-push --project-ref gtauxwbyuzmpbudsnozn
 2. 이메일·비밀번호(12자 이상)·매장 이름·**사업자등록번호 10자리**·**사업자등록증 사진**을 넣고 동의 → **가입하고 사업자 확인 요청**
 3. 기대 결과
    - 화면: **"사업자 확인 승인 대기 중입니다"** (매장명·사업자번호·제출 시각 표시). 장부 화면은 열리지 않습니다.
-   - 폰: ntfy 알림 `🏪 서울마우스 · 새 가입 승인 요청` (매장·사업자번호·이메일·신청시각). 알림을 누르면 owner.html 이 열립니다.
+   - 폰: ntfy 알림 `서울마우스 · 새 가입 승인 요청` (신청 도착 안내만, 신청자 정보 제외). 알림을 누르면 owner.html 이 열립니다.
 4. 사장님 계정(`sm_is_operator() === true`)으로 로그인 → **사업자 가입 승인** 칸
    - `대기 1건` 배지, 신청 목록, **서류 보기**(5분 유효 링크), **승인** / **반려**(사유 입력)
    - 승인 → 신청자 화면은 1분 안에 자동으로 장부 화면으로 바뀝니다(새로고침 버튼도 있음)
@@ -152,7 +153,7 @@ supabase functions deploy notify-push --project-ref gtauxwbyuzmpbudsnozn
 
 ```sql
 -- 승인제 잠금 해제: 모든 신청을 승인 상태로 (기존처럼 장부 사용)
-update public.gw_verifications set status = 'approved', reviewed_at = now();
+-- 일괄 승인으로 접근 통제를 해제하지 마세요. 검토한 계정만 관리자 화면에서 승인하세요.
 -- 완전 제거하려면
 -- drop function if exists public.gw_review_verification(uuid, text, text, boolean);
 -- drop function if exists public.gw_list_verifications();
@@ -172,3 +173,13 @@ update public.gw_verifications set status = 'approved', reviewed_at = now();
 | `01_supabase_setup.sql` | 표·버킷·RLS·함수 (SQL Editor에 붙여넣기) |
 | `02_edge_function_notify_push.ts` | ntfy(기본)·텔레그램(선택) 알림 엣지 함수 `notify-push` |
 | `README.md` | 이 안내 |
+
+
+## 2026-12-03 보안 보완
+
+- `03_security_hardening.sql`은 운영 서버에 적용하고 미승인 가상 사용자 조회 거부를 확인했습니다. 실제 고객 행·서류는 변경하지 않습니다.
+- 일반 회원은 승인 전 장부 조회·매장 생성·PC 연결·업로드가 불가능합니다. 수리 운영자는 기존 승인 권한을 유지합니다.
+- 접수·승인된 서류는 신청자가 덮어쓸 수 없습니다. 없는 파일 경로의 접수와 처리 중 중복 재제출도 거부합니다.
+- 서류가 저장소에 남은 계정은 삭제 전에 고객지원에서 실제 파일 삭제를 완료해야 합니다. SQL 메타데이터 삭제만으로 저장 파일을 지우지 마세요.
+- `02_edge_function_notify_push.ts`는 아직 운영 배포 전입니다. 보완본은 외부에 신청 도착 사실만 보내며 이메일·사업자번호·매장명·사용자 ID를 보내지 않습니다. 발송 서버의 원문 응답이나 비밀 토픽도 신청자에게 반환하지 않습니다.
+- 실제 알림 발송 시험은 수행하지 않았습니다. 토픽·토큰은 공개 저장소·웹 코드에 쓰지 마세요.
