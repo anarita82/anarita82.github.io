@@ -5,6 +5,7 @@ const $=id=>document.getElementById(id),client=window.supabase.createClient(conf
 let generation=0,timer;const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
 const won=v=>v.toLocaleString('ko-KR')+'원',stamp=v=>v?new Date(v).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'아직 확인하지 않음';
 function message(s){$('message').textContent=s;}
+function showShell(){if($('private').hidden){$('private').hidden=false;$('loginPanel').hidden=true;$('logout').hidden=false;}}
 const supportText=config.supportPhone.replace(/^(\d{3})(\d{3,4})(\d{4})$/,'$1-$2-$3');
 async function rpc(name,args){const r=await client.rpc(name,args);if(r.error){if(['PGRST202','42883'].includes(r.error.code))throw new Error('서버 연동 준비 중입니다. 관리자에게 서버 업데이트를 요청해 주세요.');if(name==='gw_delete_account')throw new Error('수리 관리와 연결된 계정은 서울마우스 010-3100-4361로 계정 삭제를 요청해 주세요.');throw new Error('조회·저장에 실패했습니다. 로그인과 연결 상태를 확인해 주세요.');}return r.data;}
 function clear(){generation++;clearTimeout(timer);$('private').hidden=true;$('loginPanel').hidden=false;$('logout').hidden=true;$('erp').hidden=true;for(const id of ['cards','months','devices'])$(id).replaceChildren();$('storeName').value='';$('password').value='';if(window.NativeOwner)NativeOwner.clearSession();}
@@ -39,7 +40,7 @@ $('signup').addEventListener('submit',e=>{e.preventDefault();act(async()=>{
   if(error)throw new Error(signupText(error));
   const user=data?.user;
   if(user&&Array.isArray(user.identities)&&user.identities.length===0){showAuth('login');$('email').value=email;$('password').value='';$('password').focus();message('이미 가입된 이메일입니다. 로그인하거나 비밀번호를 재설정해 주세요.');return;}
-  if(data?.session){if(store){try{await rpc('gw_create_store',{p_name:store});}catch{}}try{await load();message('가입과 로그인이 완료되었습니다. '+(store?'내 매장 이름을 저장했습니다.':'내 매장 이름을 저장해 주세요.'));}catch{message('가입은 완료되었습니다. 잠시 후 화면을 새로고침해 주세요.');}return;}
+  if(data?.session){if(store){try{await rpc('gw_create_store',{p_name:store});}catch{}}try{await load();message('가입과 로그인이 완료되었습니다. '+(store?'내 매장 이름을 저장했습니다.':'내 매장 이름을 저장해 주세요.'));}catch{showShell();message('가입은 완료되었습니다. 내 매장 이름을 저장한 뒤 현황을 새로고침해 주세요.');}return;}
   $('signupDoneText').textContent=(email?email+' 주소로 ':'')+'인증 메일을 보냈습니다. 메일함(스팸함 포함)에서 인증 링크를 눌러야 로그인할 수 있습니다. 메일이 오지 않으면 서울마우스 '+supportText+'로 문의해 주세요.';showAuth('done');message('가입 신청이 완료되었습니다.');
  }finally{$('signupSubmit').disabled=false;}
 });});
@@ -50,5 +51,14 @@ $('deleteData').addEventListener('click',()=>act(async()=>{if(prompt('게임사 
 $('deleteAccount').addEventListener('click',()=>act(async()=>{if(prompt('계정과 게임사 장부를 삭제합니다. 복구할 수 없습니다. “계정 삭제”를 입력하세요.')!=='계정 삭제')return;await rpc('gw_delete_account',{p_confirm:true});await client.auth.signOut({scope:'local'});clear();message('계정과 게임사 장부를 삭제했습니다.');}));
 client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')clear();});document.addEventListener('visibilitychange',()=>{if(!document.hidden)act(load);});
 if(window.NativeOwner){$('phoneSettings').hidden=false;const renderMorning=()=>{$('morning').textContent=NativeOwner.morningEnabled()?'오전 9시 알림 끄기':'오전 9시 알림 켜기';};renderMorning();$('morning').addEventListener('click',()=>{if(NativeOwner.morningEnabled())NativeOwner.disableMorning();else NativeOwner.enableMorning();renderMorning();});}
-const linkParams=new URLSearchParams(location.hash.slice(1)),linkBroken=Boolean(linkParams.get('error_code')||linkParams.get('error_description'));
-act(async()=>{if(window.NativeOwner){const raw=NativeOwner.readSession();if(raw){const saved=JSON.parse(raw);await client.auth.setSession({access_token:saved.access,refresh_token:saved.refresh});}}await load();if(linkBroken&&$('loginPanel').hidden===false)message('인증 링크가 만료됐거나 사용할 수 없습니다. 로그인하거나 새 인증 메일을 받아 주세요.');if(location.hash)history.replaceState(null,'',location.pathname+location.search);});
+const linkParams=new URLSearchParams(location.hash.slice(1)),linkBroken=Boolean(linkParams.get('error_code')||linkParams.get('error_description')),linkSignin=linkParams.has('access_token');
+act(async()=>{
+ if(window.NativeOwner){const raw=NativeOwner.readSession();if(raw){const saved=JSON.parse(raw);await client.auth.setSession({access_token:saved.access,refresh_token:saved.refresh});}}
+ let loadError=null;try{await load();}catch(e){loadError=e;}
+ const signedOut=$('loginPanel').hidden===false;
+ if(linkBroken&&signedOut)message('인증 링크가 만료됐거나 사용할 수 없습니다. 로그인하거나 새 인증 메일을 받아 주세요.');
+ else if(linkSignin&&signedOut){const {data:{session}}=await client.auth.getSession();if(session){showShell();message('이메일 인증이 완료되었습니다. '+($('storeName').value?'현황을 새로고침해 주세요.':'내 매장 이름을 저장한 뒤 현황을 새로고침해 주세요.'));}}
+ const stripHash=()=>{if(location.href.includes('#'))history.replaceState(null,'',location.pathname+location.search);};
+ stripHash();setTimeout(stripHash,400);
+ if(loadError&&$('private').hidden)throw loadError;
+});
