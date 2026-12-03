@@ -88,6 +88,8 @@ button, input, textarea, select {
 
 button { cursor: pointer; }
 
+[hidden] { display: none !important; }
+
 /* ───────────── 입장 화면 ───────────── */
 .entry {
   min-height: 100%;
