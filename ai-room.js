@@ -192,6 +192,7 @@
     openMemos: {},
     drafts: {},
     chatSeen: 0,
+    serverSeen: false,
     firstSnapshot: true,
     connecting: false,
     roleMarkAt: 0
@@ -207,10 +208,9 @@
       S.auth = firebase.auth();
       S.db = firebase.firestore();
       try { S.db.settings({ ignoreUndefinedProperties: true }); } catch (e) { /* 무시 */ }
-      try {
-        S.db.enablePersistence({ synchronizeTabs: true }).catch(function () { /* 캐시 없이 동작 */ });
-      } catch (e) { /* 무시 */ }
-      // 앱 확인용 (다른 앱과 이름이 겹치지 않게 기본 앱 사용)
+      /* 오프라인 캐시(enablePersistence)는 쓰지 않습니다.
+         캐시가 있으면 다시 열었을 때 서버 응답 전에 '오프라인'으로 보이고
+         새 소식이 늦게 붙는 일이 있어, 항상 서버에서 바로 받아 옵니다. */
       void app;
     }
     return S.db;
@@ -325,11 +325,12 @@
     stopListeners();
     if (!S.roomRef) return;
     S.firstSnapshot = true;
+    S.serverSeen = false;
 
     S.unsubRoom = S.roomRef.onSnapshot(function (snap) {
       if (!snap.exists) return;
       S.room = snap.data() || {};
-      if (snap.metadata && snap.metadata.fromCache) setStatus('offline', '오프라인 · 저장 대기');
+      noteSnapshot(snap);
       renderHeader();
     }, function (err) {
       setStatus('offline', err && err.code === 'permission-denied' ? '이 방을 읽을 권한이 없어요' : '연결이 끊겼어요');
@@ -348,12 +349,23 @@
       });
       list.sort(function (a, b) { return (a.ms || 0) - (b.ms || 0); });
       S.events = list;
-      if (snap.metadata && snap.metadata.fromCache) setStatus('offline', '오프라인 · 저장 대기');
-      else setStatus('live', '실시간 연결됨');
+      noteSnapshot(snap);
       render();
     }, function (err) {
       setStatus('offline', err && err.code === 'permission-denied' ? '이 방을 읽을 권한이 없어요' : '연결이 끊겼어요');
     });
+  }
+
+  /* 스냅숏이 서버에서 온 것인지로 연결 상태를 정확히 표시합니다. */
+  function noteSnapshot(snap) {
+    var fromCache = !!(snap && snap.metadata && snap.metadata.fromCache);
+    if (!fromCache) {
+      S.serverSeen = true;
+      setStatus('live', '실시간 연결됨');
+      return;
+    }
+    if (!S.serverSeen) setStatus('connecting', '연결 중…');
+    else setStatus('offline', '연결이 잠시 끊겼어요 · 다시 붙는 중');
   }
 
   function markRole(force) {
@@ -990,7 +1002,7 @@
       S.roomRef.get().catch(function () { /* 무시 */ });
     });
     window.addEventListener('offline', function () {
-      setStatus('offline', '오프라인 · 저장 대기');
+      setStatus('offline', '오프라인 · 다시 연결되면 이어집니다');
     });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible' && S.roomRef) markRole(false);
