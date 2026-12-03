@@ -62,13 +62,30 @@ async function submitVerification(store,bizNo,file){
 
 /* ── 운영자 승인 화면 ────────────────────────────────────────────────────── */
 const STATUS_TEXT={pending:'승인 대기',approved:'승인',rejected:'반려'};
-async function loadAdmin(operator){
+const AUTH_ERROR=['PGRST301','PGRST302','401','403','42501'];
+// 로그인 직후에는 세션 토큰이 막 세팅되어 첫 RPC가 권한 오류로 떨어질 수 있습니다.
+// 그때는 0건으로 보여 주지 않고, 한 번 더 기다렸다 다시 조회합니다.
+async function loadAdmin(operator,current){
  const panel=$('adminApprovalPanel');
  if(!operator){panel.hidden=true;return;}
  panel.hidden=false;
  const note=$('adminSetupNote'),list=$('adminList'),badge=$('adminPendingCount');
- let res;try{res=await client.rpc('gw_list_verifications');}catch(e){res={error:e};}
- if(res.error||!Array.isArray(res.data)){
+ badge.textContent='불러오는 중…';badge.classList.remove('warning-badge');badge.title='';
+ list.replaceChildren(node('li','승인 목록을 불러오고 있습니다.','approval-empty'));
+ note.hidden=true;
+ let res=null;
+ for(let attempt=0;attempt<2;attempt++){
+  try{res=await client.rpc('gw_list_verifications');}catch(e){res={error:e};}
+  if(current!=null&&current!==generation)return;
+  if(!res.error)break;
+  const code=String(res.error?.code||''),text=String(res.error?.message||'');
+  const retryable=AUTH_ERROR.includes(code)||/jwt|token|permission denied|not authorized|운영자만|로그인이 필요/i.test(text);
+  if(!retryable||attempt===1)break;
+  await new Promise(r=>setTimeout(r,800));
+  try{await client.auth.getSession();}catch{}
+  if(current!=null&&current!==generation)return;
+ }
+ if(res&&(res.error||!Array.isArray(res.data))){
   const text=String(res.error?.message||'');
   badge.textContent='확인 불가';badge.classList.remove('warning-badge');
   list.replaceChildren();note.hidden=false;
@@ -141,7 +158,7 @@ async function load(){const current=++generation;clearTimeout(timer);const {data
  const data=await rpc('gw_read',{p_year:year}).catch(e=>{if(window.NativeOwner){const raw=NativeOwner.readCached(year);if(raw){const cached=JSON.parse(raw);cached.offline=true;return cached;}}throw e;});if(current!==generation)return 'stale';
  if(window.NativeOwner&&!data.offline)NativeOwner.saveCache(JSON.stringify({year,data}));
  showShell();
- $('storeName').value=data.store?.name||'';$('lastRead').textContent='폰 조회 '+stamp(data.serverTime);
+ $('storeName').value=data.store?.name||((info.status==='approved'&&info.store_name)?info.store_name:'');$('lastRead').textContent='폰 조회 '+stamp(data.serverTime);
  let erp={error:true};try{const res=await client.rpc('sm_is_operator');if(!res.error)erp={data:res.data};}catch{}if(current!==generation)return 'stale';
  const operator=isOps||erp.data===true;
  $('erp').hidden=erp.error||erp.data!==true;$('erp').href='https://anarita82.github.io/operations.html';
@@ -149,7 +166,7 @@ async function load(){const current=++generation;clearTimeout(timer);const {data
  const head=node('tr');head.append(node('th','게임사'));for(let i=1;i<=12;i++)head.append(node('th',i+'월'));$('head').replaceChildren(head);
  $('months').replaceChildren(...monthRows(data,year).map(r=>{const tr=node('tr');tr.append(node('th',r.name));for(const m of r.months){const td=node('td',m.net==null?'미확인':won(m.net),m.net==null?'unknown':'');td.title=m.state==='confirmed_empty'?'조회 기간 확인 · 내역 없음':m.net==null?'아직 조회하지 못함':m.count+'건';tr.append(td);}return tr;}));
  $('devices').replaceChildren(...(data.devices||[]).map(d=>{const li=node('li');li.append(node('span',d.name+' · '+(d.revoked?'연결 해제됨':'최근 '+stamp(d.lastSeen))));if(!d.revoked){const b=node('button','PC 연결 해제');b.addEventListener('click',()=>act(async()=>{if(!confirm(d.name+'의 업로드 권한을 해제할까요?'))return;await rpc('gw_revoke_pc',{p_device:d.id});await load();}));li.append(b);}return li;}));
- await loadAdmin(operator);if(current!==generation)return 'stale';
+ await loadAdmin(operator,current);if(current!==generation)return 'stale';
  message(data.offline?'연결 실패 · 이 기기에 보관한 이전 장부입니다. 확인 시각을 확인해 주세요.':data.store?'내 매장 자료를 불러왔습니다.':'먼저 내 매장 이름을 저장해 주세요.');timer=setTimeout(()=>act(load),60000);return 'dashboard';
 }
 async function act(fn){try{await fn();}catch(e){message(e.message||'연결 상태를 확인해 주세요.');}}
@@ -162,7 +179,8 @@ wireDoc('verifyDoc','verifyDocInfo','verifyDocPreview');
 
 /* ── 인증 · 탭 ───────────────────────────────────────────────────────────── */
 $('year').value=new Date().getFullYear();
-$('login').addEventListener('submit',e=>{e.preventDefault();act(async()=>{$('signin').disabled=true;try{const {error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});$('password').value='';if(error)throw new Error('이메일과 비밀번호를 확인해 주세요.');await load();}finally{$('signin').disabled=false;}});});
+function loginText(error){const code=String(error?.code||''),text=String(error?.message||''),status=Number(error?.status||0);if(code==='email_not_confirmed'||/email.*not.*confirm/i.test(text))return '이메일 인증이 아직 끝나지 않은 계정입니다. 가입할 때 받은 메일함(스팸함 포함)의 인증 링크를 누른 뒤 다시 로그인해 주세요. 메일이 없으면 아래 인증 메일 다시 받기를 이용해 주세요.';if(code==='invalid_credentials')return '이메일 또는 비밀번호가 맞지 않습니다. 비밀번호를 잊으셨다면 아래 비밀번호 재설정에서 새로 정해 주세요.';if(code==='over_request_rate_limit'||code==='over_email_send_rate_limit'||status===429)return '로그인 시도가 너무 많습니다. 1분 정도 기다린 뒤 다시 시도해 주세요.';if(code==='user_banned')return '이용이 정지된 계정입니다. 서울마우스 '+supportText+'로 문의해 주세요.';if(code==='email_provider_disabled'||code==='provider_disabled'||code==='signup_disabled')return '지금은 이메일 로그인을 쓸 수 없습니다. 서울마우스 '+supportText+'로 문의해 주세요.';if(code==='weak_password')return '비밀번호가 너무 단순합니다. 비밀번호 재설정에서 12자 이상으로 다시 정해 주세요.';if(status>=500)return '서버가 잠시 응답하지 않습니다. 잠시 후 다시 시도해 주세요.';return '로그인하지 못했습니다. 잠시 후 다시 시도하거나 서울마우스 '+supportText+'로 문의해 주세요.';}
+$('login').addEventListener('submit',e=>{e.preventDefault();act(async()=>{$('signin').disabled=true;$('resendMail').hidden=true;try{const {error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});$('password').value='';if(error){$('resendMail').hidden=!(String(error.code||'')==='email_not_confirmed'||/email.*not.*confirm/i.test(String(error.message||'')));throw new Error(loginText(error));}await load();}finally{$('signin').disabled=false;}});});
 const authPanes={login:$('loginPane'),signup:$('signupPane'),done:$('signupDone')};
 function showAuth(which){for(const [key,pane]of Object.entries(authPanes))pane.hidden=key!==which;for(const key of ['login','signup'])$('tab'+key[0].toUpperCase()+key.slice(1)).setAttribute('aria-selected',String(key===(which==='done'?'signup':which)));}
 function signupText(e){const code=e?.code||'',text=String(e?.message||'');if(e?.status===500||['email_address_not_authorized','unexpected_failure','email_send_failed'].includes(code))return '인증메일 발송 설정이 필요합니다. 서울마우스 '+supportText+'로 문의해 주세요.';if(code==='weak_password'||/weak.*(password|pass)/i.test(text))return '비밀번호가 너무 단순합니다. 12자 이상으로 영문·숫자를 섞어 주세요.';if(code==='email_address_invalid'||code==='email_exists'||code==='user_already_exists')return '이미 가입된 이메일이거나 이메일 형식이 올바르지 않습니다. 로그인하거나 비밀번호를 재설정해 주세요.';if(code==='signup_disabled')return '현재 새 계정을 받지 않고 있습니다. 서울마우스 '+supportText+'로 문의해 주세요.';if(code==='over_email_send_rate_limit'||code==='over_request_rate_limit'||e?.status===429)return '가입 요청이 많습니다. 잠시 후 다시 시도해 주세요.';if(code==='validation_failed'||e?.status===400)return '입력한 내용을 다시 확인해 주세요.';return '가입을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.';}
@@ -184,7 +202,7 @@ $('signup').addEventListener('submit',e=>{e.preventDefault();act(async()=>{
   const user=data?.user;
   if(user&&Array.isArray(user.identities)&&user.identities.length===0){showAuth('login');$('email').value=email;$('password').value='';$('password').focus();message('이미 가입된 이메일입니다. 로그인하거나 비밀번호를 재설정해 주세요.');return;}
   if(data?.session){
-   try{await submitVerification(store,biz,file);try{await rpc('gw_create_store',{p_name:store});}catch{}$('signupBizDoc').value='';$('signupDocInfo').hidden=true;$('signupDocPreview').hidden=true;showPending({status:'pending',store_name:store,biz_no:digits(biz),submitted_at:new Date().toISOString()},'pending');message('가입과 사업자 확인 요청이 접수되었습니다. 관리자가 서류를 확인한 뒤 승인합니다.');timer=setTimeout(()=>act(load),60000);}
+   try{await submitVerification(store,biz,file);$('signupBizDoc').value='';$('signupDocInfo').hidden=true;$('signupDocPreview').hidden=true;showPending({status:'pending',store_name:store,biz_no:digits(biz),submitted_at:new Date().toISOString()},'pending');message('가입과 사업자 확인 요청이 접수되었습니다. 관리자가 서류를 확인한 뒤 승인합니다.');timer=setTimeout(()=>act(load),60000);}
    catch(err){showPending({store_name:store,biz_no:digits(biz)},'missing');message('가입은 완료되었습니다. '+(err.message||'사업자등록증을 올리지 못했습니다.')+' 아래에서 다시 제출해 주세요.');}
    return;
   }
@@ -198,7 +216,7 @@ $('verifyForm').addEventListener('submit',e=>{e.preventDefault();act(async()=>{
  if(!bizNoValid(biz)){message('사업자등록번호 10자리를 확인해 주세요. 예: 422-07-01663');$('verifyBizNo').focus();return;}
  const problem=docProblem(file);if(problem){message(problem);$('verifyDoc').focus();return;}
  if($('verifySubmit').disabled)return;$('verifySubmit').disabled=true;message('사업자등록증을 올리고 있습니다.');
- try{await submitVerification(store,biz,file);try{await rpc('gw_create_store',{p_name:store});}catch{}$('verifyDoc').value='';$('verifyDocInfo').hidden=true;$('verifyDocPreview').hidden=true;showPending({status:'pending',store_name:store,biz_no:digits(biz),submitted_at:new Date().toISOString()},'pending');message('사업자 확인 요청을 접수했습니다. 관리자가 확인한 뒤 승인합니다.');timer=setTimeout(()=>act(load),60000);}
+ try{await submitVerification(store,biz,file);$('verifyDoc').value='';$('verifyDocInfo').hidden=true;$('verifyDocPreview').hidden=true;showPending({status:'pending',store_name:store,biz_no:digits(biz),submitted_at:new Date().toISOString()},'pending');message('사업자 확인 요청을 접수했습니다. 관리자가 확인한 뒤 승인합니다.');timer=setTimeout(()=>act(load),60000);}
  finally{$('verifySubmit').disabled=false;}
 });});
 $('pendingRefresh').addEventListener('click',()=>act(async()=>{$('pendingRefresh').disabled=true;try{const state=await load();if(state==='pending')message('아직 사업자 확인 승인 대기 중입니다.');else if(state==='rejected')message('사업자 확인이 반려되었습니다. 사유를 확인하고 다시 제출해 주세요.');}finally{$('pendingRefresh').disabled=false;}}));
