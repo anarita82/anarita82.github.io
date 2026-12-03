@@ -27,6 +27,7 @@
   };
   var ASSIGN_LABEL = { both: '🤝 함께', pickle: '🥒 피클', dots: '🧩 닷츠', user: '🙋 나' };
   var ASSIGN_CLASS = { both: '', pickle: 'who-pickle', dots: 'who-dots', user: 'who-user' };
+  var ASSIGN_BTN = { both: '🤝 함께 맡기', pickle: '🥒 피클 맡기', dots: '🧩 닷츠 맡기', user: '🙋 내가 맡기' };
   var STATUS_LABEL = { todo: '대기', doing: '진행중', done: '완료' };
 
   var SHA_K = [
@@ -495,7 +496,7 @@
 
     var assignBtns = ['both', 'pickle', 'dots', 'user'].map(function (k) {
       return '<button type="button" class="act' + (who === k ? ' is-on' : '') + '" data-act="assign" data-to="' + k + '">' +
-        ASSIGN_LABEL[k] + ' 맡기</button>';
+        ASSIGN_BTN[k] + '</button>';
     }).join('');
 
     var statusBtns = ['todo', 'doing', 'done'].map(function (k) {
@@ -515,7 +516,7 @@
         (t.detail ? '<p class="card-detail">' + esc(t.detail) + '</p>' : '') +
         resultBlock +
         '<div class="card-actions">' + assignBtns + '</div>' +
-        '<div class="card-actions" style="margin-top:6px">' + statusBtns + '</div>' +
+        '<div class="card-actions card-actions--second">' + statusBtns + '</div>' +
         '<details class="memo"' + open + ' data-id="' + esc(t.id) + '">' +
           '<summary>결과 · 메모</summary>' +
           '<div class="memo-body">' +
@@ -587,7 +588,7 @@
       var mine = (r === S.role) && (m.uid === S.uid);
       var showHead = !(lastRole === r && lastUid === (m.uid || ''));
       html += '<div class="msg ' + (mine ? 'msg-me ' : '') + 'msg-' + r + '">' +
-        (showHead ? '<div class="ava">' + info.emoji + '</div>' : '<div class="ava" style="visibility:hidden"></div>') +
+        (showHead ? '<div class="ava">' + info.emoji + '</div>' : '<div class="ava ava-ghost"></div>') +
         '<div class="msg-body">' +
           (showHead ? '<div class="msg-name">' + esc(info.name) + ' <time>' + esc(fmtTime(m.ms)) + '</time></div>' : '') +
           '<div class="bubble">' + esc(m.text || '') + '</div>' +
@@ -748,12 +749,12 @@
   function openSheet() {
     fillSheet();
     dom.sheetWrap.hidden = false;
-    document.body.style.overflow = 'hidden';
+    document.body.classList.add('sheet-open');
   }
 
   function closeSheet() {
     dom.sheetWrap.hidden = true;
-    document.body.style.overflow = '';
+    document.body.classList.remove('sheet-open');
   }
 
   function copyText(text, okMsg) {
@@ -761,8 +762,7 @@
       var ta = document.createElement('textarea');
       ta.value = text;
       ta.setAttribute('readonly', 'readonly');
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
+      ta.className = 'copy-probe';
       document.body.appendChild(ta);
       ta.select();
       var ok = false;
@@ -972,8 +972,9 @@
         return;
       }
       var lines = text.split('\n');
-      var title = (lines[0] || '').slice(0, 100) || text.slice(0, 100);
-      addTask(title, text, 'both').then(function (ok) {
+      var title = (lines[0] || '').slice(0, 120) || text.slice(0, 120);
+      var detail = (lines.length > 1) ? text : '';
+      addTask(title, detail, 'both').then(function (ok) {
         if (!ok) return;
         dom.chatInput.value = '';
         autoGrow();
