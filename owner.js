@@ -184,7 +184,7 @@ $('login').addEventListener('submit',e=>{e.preventDefault();act(async()=>{$('sig
 const authPanes={login:$('loginPane'),signup:$('signupPane'),done:$('signupDone')};
 function showAuth(which){for(const [key,pane]of Object.entries(authPanes))pane.hidden=key!==which;for(const key of ['login','signup'])$('tab'+key[0].toUpperCase()+key.slice(1)).setAttribute('aria-selected',String(key===(which==='done'?'signup':which)));}
 function signupText(e){const code=e?.code||'',text=String(e?.message||'');if(e?.status===500||['email_address_not_authorized','unexpected_failure','email_send_failed'].includes(code))return '인증메일 발송 설정이 필요합니다. 서울마우스 '+supportText+'로 문의해 주세요.';if(code==='weak_password'||/weak.*(password|pass)/i.test(text))return '비밀번호가 너무 단순합니다. 12자 이상으로 영문·숫자를 섞어 주세요.';if(code==='email_address_invalid'||code==='email_exists'||code==='user_already_exists')return '이미 가입된 이메일이거나 이메일 형식이 올바르지 않습니다. 로그인하거나 비밀번호를 재설정해 주세요.';if(code==='signup_disabled')return '현재 새 계정을 받지 않고 있습니다. 서울마우스 '+supportText+'로 문의해 주세요.';if(code==='over_email_send_rate_limit'||code==='over_request_rate_limit'||e?.status===429)return '가입 요청이 많습니다. 잠시 후 다시 시도해 주세요.';if(code==='validation_failed'||e?.status===400)return '입력한 내용을 다시 확인해 주세요.';return '가입을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.';}
-showAuth('login');
+showAuth(location.hash==='#signup'?'signup':'login');
 $('tabLogin').addEventListener('click',()=>{showAuth('login');$('email').focus();});
 $('tabSignup').addEventListener('click',()=>{showAuth('signup');$('signupEmail').focus();});
 $('backToLogin').addEventListener('click',()=>{showAuth('login');$('email').value=$('signupEmail').value.trim();$('password').value='';$('password').focus();});
