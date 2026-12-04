@@ -431,6 +431,10 @@ function rollOutcome() {
   return makeOutcome(table[table.length - 1][0]);
 }
 
+function prestigeGain() {
+  return Math.floor(Math.sqrt(Math.max(0, S.lifetime) / PRESTIGE_REQ));
+}
+
 function calcPayout() {
   if (!card || !card.outcome || !card.outcome.mult) return 0;
   var o = card.outcome;
@@ -699,7 +703,7 @@ function showBanner(o, amount) {
   elBanner.innerHTML = '<div class="b-inner">' +
     (jack ? '<div class="b-jackpot">' + t('jackpot') + '</div>' : '') +
     '<div class="b-title">' + (jack ? 'JACKPOT!' : (big ? t('bigWin') : t('win'))) + '</div>' +
-    '<div class="b-amount">+' + moneyFull(amount) + '</div>' +
+    '<div class="b-amount">+' + (amount >= 1e9 ? money(amount) : moneyFull(amount)) + '</div>' +
     '<div class="b-sub">' + subFor(o) + '</div></div>';
 }
 function hideBanner() {
@@ -969,7 +973,7 @@ function renderShop() {
 }
 
 function updatePrestigeBtn() {
-  var stars = Math.floor(S.lifetime / PRESTIGE_REQ);
+  var stars = prestigeGain();
   if (stars > 0) {
     elPrestige.classList.add('ready');
     $('.txt', elPrestige).textContent = tf('prestigeReady', { n: stars });
@@ -1107,7 +1111,7 @@ function claimAd() {
 }
 
 function openPrestige() {
-  var stars = Math.floor(S.lifetime / PRESTIGE_REQ);
+  var stars = prestigeGain();
   if (stars < 1) {
     openModal({
       title: t('prestige'),
@@ -1127,7 +1131,7 @@ function openPrestige() {
   });
 }
 function doPrestige() {
-  var gain = Math.floor(S.lifetime / PRESTIGE_REQ);
+  var gain = prestigeGain();
   if (gain < 1) return;
   S.stars += gain;
   S.lifetime = 0;

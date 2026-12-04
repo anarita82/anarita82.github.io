@@ -193,7 +193,7 @@ button:disabled{cursor:default}
   -webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 3px 0 rgba(90,40,0,.45));
 }
-.banner .b-amount{font-size:clamp(18px,6.4vw,26px);font-weight:900;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6);font-variant-numeric:tabular-nums}
+.banner .b-amount{max-width:100%;white-space:nowrap;font-size:clamp(17px,6vw,26px);font-weight:900;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6);font-variant-numeric:tabular-nums}
 .banner .b-sub{font-size:10.5px;font-weight:800;color:#ffe9b8;opacity:.9}
 .banner.lose .b-title{background:linear-gradient(180deg,#e7ddff,#8f7fb8);-webkit-background-clip:text;background-clip:text;color:transparent;filter:none;font-size:clamp(16px,5.4vw,21px)}
 .banner .b-jackpot{
