@@ -15,7 +15,7 @@
   --shadow:0 10px 30px rgba(0,0,0,.45);
 }
 html,body{height:100%;margin:0}
-html{ -webkit-text-size-adjust:100%; }
+html{ -webkit-text-size-adjust:100%; overscroll-behavior:none; }
 body{
   background:
     radial-gradient(120% 70% at 50% -10%, #2a1650 0%, rgba(42,22,80,0) 60%),
