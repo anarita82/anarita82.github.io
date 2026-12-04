@@ -1,0 +1,15 @@
+{
+  "name": "스크래치 복권 부자 되기 — Scratch Rich",
+  "short_name": "Scratch Rich",
+  "description": "손가락으로 긁는 스크래치 복권 인크리멘탈 게임 시제품",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0715",
+  "theme_color": "#120a1f",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

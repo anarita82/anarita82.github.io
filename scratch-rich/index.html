@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>스크래치 복권 부자 되기 — Scratch Rich</title>
+<meta name="description" content="손가락으로 직접 긁는 스크래치 복권 인크리멘탈 게임. 복권 5단계 해금, 자동 스크래처 봇, 2배 피버, 환생까지. 설치 없이 모바일에서 바로.">
+<meta name="theme-color" content="#120a1f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:type" content="website">
+<meta property="og:title" content="🎫 스크래치 복권 부자 되기">
+<meta property="og:description" content="손가락으로 긁어서 부자 되기 — 복권 5단계 · 자동 긁기 봇 · 2배 피버 · 환생">
+<meta property="og:url" content="https://anarita82.github.io/scratch-rich/">
+<link rel="canonical" href="https://anarita82.github.io/scratch-rich/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" class="app">
+
+  <header class="bar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">🎫</span>
+      <span class="brand-name" data-i18n="appName">스크래치 복권 부자 되기</span>
+    </div>
+    <div class="bar-btns">
+      <button id="langBtn" class="chip-btn" type="button" aria-label="Language">EN</button>
+      <button id="soundBtn" class="chip-btn" type="button" aria-label="Sound">🔊</button>
+    </div>
+  </header>
+
+  <div class="hud">
+    <div class="moneybox">
+      <span class="moneylbl" data-i18n="balance">보유 금액</span>
+      <strong id="money" class="money">₩2,000</strong>
+    </div>
+    <div class="hudright">
+      <span id="starChip" class="pill star" hidden>★ 0</span>
+      <span id="feverChip" class="pill fever" hidden>🔥 2× 60</span>
+      <span id="lifetime" class="small"></span>
+    </div>
+  </div>
+
+  <nav id="tiers" class="tiers" aria-label="복권 등급"></nav>
+
+  <main class="stage">
+    <div class="card" id="card">
+      <div class="cardtop">
+        <span id="tierName" class="tiername">동네 복권</span>
+        <span id="tierPrice" class="tierprice">₩500</span>
+      </div>
+      <div class="gridwrap" id="gridwrap">
+        <div class="grid" id="grid" aria-hidden="true"></div>
+        <canvas id="scratch"></canvas>
+        <canvas id="fx"></canvas>
+        <div class="hint" id="hint">
+          <span class="hint-ico">👆</span>
+          <span data-i18n="hint">손가락으로 긁어 보세요</span>
+        </div>
+        <div class="freechip" id="freechip" hidden data-i18n="free">무료</div>
+        <div class="botchip" id="botchip" hidden><span class="dot"></span>🤖 <span data-i18n="auto">AUTO</span></div>
+        <div class="banner" id="banner" hidden></div>
+      </div>
+      <div class="cardfoot">
+        <div class="prog"><i id="progfill"></i></div>
+        <div class="proglbl">
+          <span id="proglabel">0%</span>
+          <span id="rule" class="rule">가로 3개 일치 = 당첨 · ★ 와일드 ×2</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="actions">
+    <button id="boostBtn" class="act boost" type="button">
+      <span class="ico">📺</span><span class="txt" data-i18n="watchAd">광고 보고 2×</span>
+    </button>
+    <button id="prestigeBtn" class="act prestige" type="button">
+      <span class="ico">⭐</span><span class="txt" data-i18n="prestige">환생</span>
+    </button>
+  </div>
+
+  <section id="shop" class="shop" aria-label="업그레이드"></section>
+
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<div id="modalBack" class="modal-back" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h2 id="modalTitle"></h2>
+    <p id="modalBody"></p>
+    <div id="modalExtra" class="modal-extra"></div>
+    <div class="modal-btns">
+      <button id="modalCancel" class="btn ghost" type="button">취소</button>
+      <button id="modalOk" class="btn primary" type="button">확인</button>
+    </div>
+  </div>
+</div>
+
+<div id="adModal" class="modal-back" hidden>
+  <div class="modal ad" role="dialog" aria-modal="true" aria-labelledby="adTitle">
+    <div class="ad-tag" data-i18n="adTag">보상형 광고 · AdMob 자리 (시뮬레이션)</div>
+    <h2 id="adTitle" data-i18n="adTitle">황금 타임 2배 부스터</h2>
+    <div class="ad-screen">
+      <div id="adCount" class="ad-count">3</div>
+      <div id="adSpark" class="ad-spark" aria-hidden="true">🎁</div>
+    </div>
+    <p id="adBody" class="ad-body">광고 재생 중… 3초 후 보상을 받을 수 있어요.</p>
+    <div class="modal-btns">
+      <button id="adClose" class="btn ghost" type="button" data-i18n="cancel">취소</button>
+      <button id="adReward" class="btn primary" type="button" disabled data-i18n="adReward">보상 받기</button>
+    </div>
+  </div>
+</div>
+
+<noscript><div style="padding:24px;color:#fff;font-family:system-ui">이 게임은 JavaScript가 필요합니다.</div></noscript>
+<script src="game.js" defer></script>
+</body>
+</html>
