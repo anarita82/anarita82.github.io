@@ -34,7 +34,7 @@ window.MpbCloud = (function () {
   }
 
   async function get(path) {
-    const r = await fetch(DOCS + '/' + path + '?key=' + KEY, {cache: 'no-store'});
+    const r = await fetch(DOCS + '/' + path + (path.includes('?') ? '&key=' : '?key=') + KEY, {cache: 'no-store'});
     if (r.status === 404) return null;
     if (!r.ok) throw new Error(path + ' ' + r.status);
     return r.json();
