@@ -1628,13 +1628,31 @@ button, input, select, textarea { font: inherit; color: inherit; }
   color: var(--c, #3730a3);
 }
 .vac-kid--me { color: #6b7280; }
-.vac-form { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; }
+.vac-form { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .vac-form .field { margin-bottom: 10px; }
 .vac-form input {
   width: 100%; padding: 9px 10px; border: 1px solid #dcdfee; border-radius: 10px;
   font-family: inherit; font-size: 14px; color: var(--ink); background: #fff;
 }
 .vac-form input:focus { outline: none; border-color: #a5b4fc; box-shadow: 0 0 0 3px #e0e7ff; }
+/* 생년월일 — 년·월·일 3칸(달력 넘기지 않고 바로 고르기) */
+.vac-ymd { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 6px; }
+.vac-ymd select {
+  width: 100%; min-height: 44px; padding: 0 24px 0 6px;
+  border: 1px solid #dcdfee; border-radius: 10px; background-color: #fff;
+  font-family: inherit; font-size: 16px; font-weight: 700; color: var(--ink);
+  text-align: center; text-align-last: center; cursor: pointer;
+  -webkit-appearance: none; -moz-appearance: none; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239aa1ad' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 7px center; background-size: 10px 7px;
+}
+.vac-ymd select:focus { outline: none; border-color: #a5b4fc; box-shadow: 0 0 0 3px #e0e7ff; }
+.vac-ymd select:disabled { background-color: #f3f4f8; color: #a9aebb; cursor: default; }
+.vac-ymd select.is-empty { color: #9aa1ad; font-weight: 600; }
+@media (max-width: 340px) {
+  .vac-ymd { grid-template-columns: 1.25fr 1fr 1fr; gap: 5px; }
+  .vac-ymd select { font-size: 15px; padding: 0 17px 0 4px; background-position: right 4px center; background-size: 9px 6px; }
+}
 .vac-summary {
   margin: 8px 0 10px; padding: 9px 11px;
   border-radius: 11px; background: #eef7ff; border: 1px solid #d6e9f8;

@@ -349,6 +349,111 @@
     return Number(p[1]) + '/' + Number(p[2]);
   }
 
+  /* ---------------- 생년월일 3칸 선택(년·월·일) ----------------
+     - 저장되는 값은 지금까지처럼 'YYYY-MM-DD' 하나입니다(숨은 #vacBirth).
+     - 년도는 올해부터 1920년까지, 월은 1~12월, 일은 고른 연·월의 마지막 날까지만 나옵니다.
+     - 달을 바꾸면 일수가 자동으로 맞춰집니다(2월 29일은 윤년에만). */
+  var BIRTH_MIN_YEAR = 1920;
+
+  function daysInMonth(y, m) {
+    if (!m) return 31;
+    if (!y) y = 2024; /* 연도를 아직 안 골랐으면 윤년 기준(2월 29일까지) */
+    return new Date(y, m, 0).getDate();
+  }
+
+  function fillYearMonthSelects() {
+    if (!UI || !UI.by || !UI.bm) return;
+    var cur = new Date().getFullYear();
+    var yHtml = '<option value="">년도</option>';
+    for (var y = cur; y >= BIRTH_MIN_YEAR; y--) {
+      yHtml += '<option value="' + y + '">' + y + '년</option>';
+    }
+    UI.by.innerHTML = yHtml;
+    var mHtml = '<option value="">월</option>';
+    for (var mo = 1; mo <= 12; mo++) mHtml += '<option value="' + mo + '">' + mo + '월</option>';
+    UI.bm.innerHTML = mHtml;
+    fillDaySelect(0, 0, 0);
+  }
+
+  function paintBirthEmpty() {
+    if (!UI) return;
+    [UI.by, UI.bm, UI.bd].forEach(function (sel) {
+      if (sel) sel.classList.toggle('is-empty', !sel.value);
+    });
+  }
+
+  function fillDaySelect(y, m, keep) {
+    if (!UI || !UI.bd) return;
+    var max = daysInMonth(y, m);
+    var html = '<option value="">일</option>';
+    for (var d = 1; d <= max; d++) html += '<option value="' + d + '">' + d + '일</option>';
+    UI.bd.innerHTML = html;
+    var k = Number(keep) || 0;
+    var v = k >= 1 ? Math.min(k, max) : 0;
+    UI.bd.value = v ? String(v) : '';
+    UI.bd.disabled = !m;
+    paintBirthEmpty();
+  }
+
+  function ensureYearOption(y) {
+    if (!UI || !UI.by || !y) return;
+    if (UI.by.querySelector('option[value="' + y + '"]')) return;
+    var opt = document.createElement('option');
+    opt.value = String(y);
+    opt.textContent = y + '년';
+    UI.by.insertBefore(opt, UI.by.children[1] || null);
+  }
+
+  /* 3칸에 날짜를 채웁니다. 비었거나 잘못된 값이면 3칸을 비웁니다. */
+  function setBirth(iso) {
+    if (!UI) return;
+    var ok = isYMD(iso);
+    if (!UI.by) { if (UI.birth) UI.birth.value = ok ? iso : ''; return; }
+    if (!ok) {
+      UI.by.value = '';
+      UI.bm.value = '';
+      fillDaySelect(0, 0, 0);
+      paintBirthEmpty();
+      if (UI.birth) UI.birth.value = '';
+      return;
+    }
+    var y = Number(iso.slice(0, 4)), m = Number(iso.slice(5, 7)), d = Number(iso.slice(8, 10));
+    ensureYearOption(y);
+    UI.by.value = String(y);
+    UI.bm.value = String(m);
+    fillDaySelect(y, m, d);
+    paintBirthEmpty();
+    if (UI.birth) UI.birth.value = readBirth();
+  }
+
+  /* 3칸에서 'YYYY-MM-DD'를 읽습니다. 하나라도 비면 ''입니다. */
+  function readBirth() {
+    if (!UI) return '';
+    if (!UI.by) return UI.birth ? (UI.birth.value || '') : '';
+    var y = UI.by.value, m = UI.bm.value, d = UI.bd.value;
+    if (!y || !m || !d) return '';
+    var iso = y + '-' + pad2(Number(m)) + '-' + pad2(Number(d));
+    return isYMD(iso) ? iso : '';
+  }
+
+  function onBirthSelect() {
+    if (!UI || !UI.by) return;
+    fillDaySelect(Number(UI.by.value) || 0, Number(UI.bm.value) || 0, UI.bd.value);
+    paintBirthEmpty();
+    var iso = readBirth();
+    if (UI.birth) UI.birth.value = iso;
+    UI.profile.birth = iso;
+    showError('');
+    rebuild();
+  }
+
+  function focusBirth() {
+    if (!UI || !UI.modal || UI.modal.hidden) return;
+    var target = UI.by || UI.birth;
+    if (!target) return;
+    try { target.focus(); } catch (e) { /* 무시 */ }
+  }
+
   function makeUI() {
     var ui = {
       cfg: null,
@@ -356,6 +461,9 @@
       kids: $('vacKids'),
       name: $('vacName'),
       birth: $('vacBirth'),
+      by: $('vacBirthY'),
+      bm: $('vacBirthM'),
+      bd: $('vacBirthD'),
       sexBtns: $('vacSex'),
       summary: $('vacSummary'),
       body: $('vacBody'),
@@ -404,7 +512,7 @@
       UI.profile.birth = '';
       UI.profile.sex = '';
       UI.name.value = '';
-      UI.birth.value = '';
+      setBirth('');
       paintSex();
       paintKidActive();
       UI.model = null;
@@ -438,18 +546,18 @@
     var sex = (saved && saved.sex) || '';
     UI.profile.birth = birth;
     UI.profile.sex = sex;
-    UI.birth.value = birth;
+    setBirth(birth);
     paintSex();
     paintKidActive();
     showError('');
     rebuild();
-    if (!birth) UI.birth.focus();
+    if (!birth) focusBirth();
   }
 
   function rebuild() {
     var today = (UI.cfg && isYMD(UI.cfg.today)) ? UI.cfg.today : todayISO();
     var name = (UI.name.value || '').trim();
-    var birth = UI.birth.value;
+    var birth = readBirth();
     var sex = UI.profile.sex;
     UI.profile.name = name;
     UI.profile.birth = birth;
@@ -660,7 +768,7 @@
     UI.memberId = '';
     UI.profile = { name: '', birth: '', sex: '' };
     UI.name.value = '';
-    UI.birth.value = '';
+    setBirth('');
     paintSex();
     showError('');
     renderKids();
@@ -703,10 +811,17 @@
       paintKidActive();
       rebuild();
     });
-    if (UI.birth) UI.birth.addEventListener('change', function () {
-      UI.profile.birth = UI.birth.value;
-      rebuild();
-    });
+    if (UI.by) {
+      fillYearMonthSelects();
+      [UI.by, UI.bm, UI.bd].forEach(function (sel) {
+        if (sel) sel.addEventListener('change', onBirthSelect);
+      });
+    } else if (UI.birth) {
+      UI.birth.addEventListener('change', function () {
+        UI.profile.birth = UI.birth.value;
+        rebuild();
+      });
+    }
     if (UI.sexBtns) {
       Array.prototype.forEach.call(UI.sexBtns.children, function (b) {
         b.addEventListener('click', function () {

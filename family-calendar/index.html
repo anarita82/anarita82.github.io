@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="가족 달력" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<link rel="stylesheet" href="styles.css?v=20261118e5" />
+<link rel="stylesheet" href="styles.css?v=20261207b1" />
 <link rel="stylesheet" href="store.css?v=20261118e5" />
 <link rel="stylesheet" href="ledger.css?v=20261118e5" />
 <link rel="stylesheet" href="extra.css?v=20261118e5" />
@@ -2073,8 +2073,13 @@
           <input id="vacName" type="text" maxlength="20" placeholder="예) 둘째" autocomplete="off" />
         </div>
         <div class="field">
-          <label for="vacBirth">생년월일 <span class="req">*</span></label>
-          <input id="vacBirth" type="date" />
+          <label for="vacBirthY">생년월일 <span class="req">*</span> <span class="field-hint--inline">년 · 월 · 일</span></label>
+          <input id="vacBirth" type="hidden" />
+          <div class="vac-ymd">
+            <select id="vacBirthY" aria-label="생년월일 연도"></select>
+            <select id="vacBirthM" aria-label="생년월일 월"></select>
+            <select id="vacBirthD" aria-label="생년월일 일"></select>
+          </div>
         </div>
       </div>
       <div class="field">
@@ -2171,7 +2176,7 @@
 <script src="firebase-auth-compat.js?v=20261118e5"></script>
 <script src="firebase-firestore-compat.js?v=20261118e5"></script>
 <script src="lunar.js?v=20261118e5"></script>
-<script src="vaccines.js?v=20261118e5"></script>
+<script src="vaccines.js?v=20261207b1"></script>
 <script src="notice-cloud.js?v=20261124n1"></script>
 <script src="cloud.js?v=20261124n1"></script>
 <script src="app.js?v=20261125w1"></script>
