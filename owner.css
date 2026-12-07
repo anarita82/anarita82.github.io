@@ -56,3 +56,18 @@ input[type=file]::file-selector-button{font:inherit;font-size:13px;margin-right:
 .gl-btn.primary{background:#20583f;border-color:#20583f;color:#fff}
 .gl-btn.primary:hover{background:#1a4a35;border-color:#1a4a35}
 @media(max-width:500px){.game-links{grid-template-columns:1fr;gap:8px}.game-link{padding:12px}.game-link-actions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}.gl-btn{min-height:44px;padding:8px 10px}}
+/* 14개 게임사 한번에 조회 */
+#sweepPanel .row{margin:10px 0 6px}
+#sweepStart{font-size:15px;font-weight:800;padding:14px 20px}
+#sweepPanel #sweepStatus{min-height:22px;margin:6px 0 4px}
+#sweepList{list-style:none;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.sweep-item{display:block;border:1px solid #e4ece6;border-radius:12px;padding:12px 14px;margin:0;background:#fbfdfa}
+.sweep-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sweep-head strong{font-size:14px}
+.sweep-chip{font-size:11px;font-weight:800;border-radius:999px;padding:3px 10px;background:#eef3ee;color:#43705b;white-space:nowrap}
+.sweep-chip.ok,.sweep-chip.no_record{background:#e8f5ec;color:#1f6b45}
+.sweep-chip.login_required,.sweep-chip.challenge,.sweep-chip.access_required{background:#fdf3e3;color:#8d541b}
+.sweep-chip.error,.sweep-chip.permission{background:#fdecec;color:#a63636}
+.sweep-chip.skipped{background:#f1f4f2;color:#7b8d84}
+.sweep-detail{font-size:12.5px;color:#5f776b;margin:6px 0 0;line-height:1.55;word-break:break-word}
+@media(max-width:500px){#sweepStart{width:100%}#sweepList{grid-template-columns:1fr}#sweepPanel .row button{width:100%}}

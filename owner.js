@@ -263,3 +263,162 @@ act(async()=>{
  stripHash();setTimeout(stripHash,400);
  if(loadError&&$('private').hidden&&$('pendingPanel').hidden)throw loadError;
 });
+
+/* ── 14개 게임사 한번에 조회(크롬 확장 v0.2.2와 postMessage로 대화) ───────── */
+const SWEEP_PAGE='sm-owner-page',SWEEP_EXT='sm-owner-ext',SWEEP_NEED='0.2.2';
+const sweep={installed:false,version:'',running:false,busy:false,waiting:new Map(),pingers:new Map()};
+const SWEEP_LABEL={ok:'완료',no_record:'내역 없음',login_required:'로그인 필요',challenge:'인증 필요',access_required:'IP·권한 확인',permission:'권한 필요',error:'오류',skipped:'건너뜀',pending:'확인 중'};
+
+function versionAtLeast(value,need){const a=String(value||'0').split('.').map(n=>Number(n)||0),b=String(need).split('.').map(n=>Number(n)||0);for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return true;}
+function sweepSays(action,extra={},timeout=8000){
+ return new Promise(resolve=>{
+  const id='s'+Math.random().toString(36).slice(2,10);
+  const timer=setTimeout(()=>{sweep.waiting.delete(id);resolve({ok:false,error:'확장프로그램 응답이 없습니다.',timeout:true});},timeout);
+  sweep.waiting.set(id,result=>{clearTimeout(timer);sweep.waiting.delete(id);resolve(result);});
+  window.postMessage({source:SWEEP_PAGE,type:'request',id,action,extra},location.origin);
+ });
+}
+function sweepPing(timeout=1500){
+ return new Promise(resolve=>{
+  const id='p'+Math.random().toString(36).slice(2,10);
+  const timer=setTimeout(()=>{sweep.pingers.delete(id);resolve('');},timeout);
+  sweep.pingers.set(id,version=>{clearTimeout(timer);sweep.pingers.delete(id);resolve(version);});
+  window.postMessage({source:SWEEP_PAGE,type:'ping',id},location.origin);
+ });
+}
+
+function renderSweepBase(){
+ const badge=$('sweepBadge'),status=$('sweepStatus'),start=$('sweepStart'),grant=$('sweepGrant'),stop=$('sweepStop'),install=$('sweepInstall');
+ if(!badge||!status||!start)return;
+ stop.hidden=!sweep.running;
+ if(!sweep.installed){
+  badge.textContent='확장 미설치';badge.classList.add('warning-badge');grant.hidden=true;install.hidden=false;
+  status.textContent='크롬 확장프로그램(v0.2.2)을 설치하면 이 버튼으로 14곳을 한 번에 조회할 수 있습니다. 아래 「연결된 매장 PC」에서 설치하거나 ZIP을 받아 주세요.';
+  return;
+ }
+ if(!versionAtLeast(sweep.version,SWEEP_NEED)){
+  badge.textContent='확장 업데이트 필요';badge.classList.add('warning-badge');grant.hidden=true;install.hidden=false;
+  status.textContent='설치된 확장프로그램은 v'+(sweep.version||'알 수 없음')+'입니다. ZIP(v0.2.2)으로 업데이트하면 14곳 한번에 조회가 켜집니다. 웹 스토어에 v0.2.2가 게시되면 자동 업데이트됩니다.';
+  return;
+ }
+ install.hidden=true;
+ if(sweep.running)return;
+ badge.textContent='준비됨';badge.classList.remove('warning-badge');start.disabled=false;
+ status.textContent='매장 PC 크롬에서 아래 버튼을 누르면 14곳을 차례로 조회합니다. 로그인이 풀린 게임사는 「로그인 필요」로 표시되고 다음 게임사로 넘어갑니다.';
+}
+function renderSweepList(results){
+ const list=$('sweepList');if(!list)return;
+ list.replaceChildren(...(results||[]).map(r=>{
+  const li=node('li',null,'sweep-item');
+  const head=node('div',null,'sweep-head');
+  head.append(node('strong',r.name),node('span',SWEEP_LABEL[r.status]||r.status,'sweep-chip '+(r.status||'')));
+  li.append(head);
+  const detail=[];
+  if(r.balance&&r.balance.status==='ok'&&r.balance.display)detail.push('잔여량 '+r.balance.display);
+  if(r.payment&&r.payment.status==='ok')detail.push('결제 '+(r.payment.count||0)+'건'+(r.payment.total?(' · '+won(r.payment.total)):''));
+  if(r.message)detail.push(r.message);
+  if(detail.length)li.append(node('p',detail.join(' · '),'sweep-detail'));
+  return li;
+ }));
+}
+function renderSweepState(state){
+ const badge=$('sweepBadge'),status=$('sweepStatus'),grant=$('sweepGrant'),stop=$('sweepStop');
+ if(!badge||!status)return;
+ if(!state){renderSweepBase();return;}
+ if(state.running){
+  sweep.running=true;stop.hidden=false;grant.hidden=true;
+  badge.textContent=(state.position||0)+'/'+(state.total||14)+' 확인 중';badge.classList.add('warning-badge');
+  status.textContent=(state.position||0)+'/'+(state.total||14)+' '+(state.name||'')+' '+(state.step||'조회 중')+'…';
+  if(state.results)renderSweepList(state.results);
+  return;
+ }
+ sweep.running=false;stop.hidden=true;
+ if(state.results&&state.results.length)renderSweepList(state.results);
+ const c=state.counts||{};
+ if(state.error){badge.textContent='조회 실패';badge.classList.add('warning-badge');status.textContent=state.error;return;}
+ if(state.results&&state.results.length){
+  const bad=(c.loginRequired||0)+(c.challenge||0)+(c.access||0)+(c.permission||0)+(c.error||0)+(c.skipped||0);
+  badge.textContent='완료 '+(c.ok||0)+'곳';badge.classList.toggle('warning-badge',bad>0);
+  status.textContent=(state.finishedAt?stamp(state.finishedAt)+' · ':'')+'완료 '+(c.ok||0)+'곳 · 로그인 필요 '+((c.loginRequired||0)+(c.challenge||0))+'곳 · 오류 '+(bad-((c.loginRequired||0)+(c.challenge||0)))+'곳';
+  return;
+ }
+ renderSweepBase();
+}
+async function refreshSweepStatus(){
+ if(!sweep.installed)return;
+ const reply=await sweepSays('status',{},6000);
+ if(!reply||!reply.ok)return;
+ if(reply.version)sweep.version=reply.version;
+ if(reply.missing&&reply.missing.length&&!reply.state){renderSweepBase();$('sweepGrant').hidden=false;}
+ renderSweepState(reply.state||null);
+}
+
+window.addEventListener('message',event=>{
+ if(event.origin!==location.origin)return;
+ const data=event.data;if(!data||data.source!==SWEEP_EXT)return;
+ if(data.type==='pong'||data.type==='ready'){
+  const wasInstalled=sweep.installed;sweep.installed=true;sweep.version=data.version||sweep.version;
+  const pinger=sweep.pingers.get(data.id);if(pinger)pinger(sweep.version);
+  if(!wasInstalled)renderSweepBase();
+  return;
+ }
+ if(data.type==='reply'){const done=sweep.waiting.get(data.id);if(done)done(data.result);return;}
+ if(data.type==='gw-progress'){renderSweepState(data.state||{running:true,position:data.position,total:data.total,name:data.name,step:data.step,results:data.results});return;}
+ if(data.type==='gw-done'){finishSweep(data.state||{});}
+});
+
+async function startSweep(){
+ if(sweep.busy||sweep.running)return;
+ if(!sweep.installed){message('크롬 확장프로그램(v0.2.2)이 필요합니다. 아래 「연결된 매장 PC」에서 설치하거나 ZIP으로 업데이트해 주세요.');$('pcInstall')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
+ if(!versionAtLeast(sweep.version,SWEEP_NEED)){message('설치된 확장프로그램이 v'+(sweep.version||'알 수 없음')+'입니다. ZIP(v0.2.2)으로 업데이트해 주세요.');$('pcInstall')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
+ sweep.busy=true;$('sweepStart').disabled=true;$('sweepGrant').hidden=true;
+ $('sweepBadge').textContent='시작하는 중';$('sweepStatus').textContent='확장프로그램에 조회를 요청하고 있습니다…';
+ const reply=await sweepSays('sweep',{reason:'owner'},12000);
+ sweep.busy=false;$('sweepStart').disabled=false;
+ if(!reply||reply.ok===false){
+  if(reply&&reply.code==='permission'){
+   $('sweepBadge').textContent='권한 필요';$('sweepBadge').classList.add('warning-badge');
+   $('sweepGrant').hidden=false;
+   $('sweepStatus').textContent='게임사 '+(reply.missing&&reply.missing.length?reply.missing.length:14)+'곳의 접근 권한이 아직 없습니다. 「권한 1클릭 허용」을 누르면 크롬이 한 창에서 한 번에 물어봅니다.';
+   return;
+  }
+  if(reply&&reply.code==='not_paired'){message('확장프로그램에서 이 PC를 먼저 연결해 주세요. 크롬 오른쪽 위 확장 아이콘 → 이 PC 연결.');return;}
+  message((reply&&reply.error)||'조회를 시작하지 못했습니다.');
+  renderSweepBase();
+  return;
+ }
+ message('14개 게임사 조회를 시작했습니다. 창을 그대로 두면 차례로 확인합니다.');
+ renderSweepState(reply.state||{running:true,position:0,total:14,step:'준비 중'});
+}
+async function finishSweep(state){
+ sweep.running=false;
+ renderSweepState(state);
+ const c=state.counts||{};
+ if(state.error){message('조회를 끝내지 못했습니다. '+state.error);return;}
+ message('조회가 끝났습니다. 완료 '+(c.ok||0)+'곳 · 로그인 필요 '+((c.loginRequired||0)+(c.challenge||0))+'곳. 장부를 새로 불러옵니다.');
+ try{await load();}catch{}
+}
+
+$('sweepStart')?.addEventListener('click',startSweep);
+$('sweepStop')?.addEventListener('click',async()=>{const reply=await sweepSays('stop',{},6000);if(reply&&reply.ok){message('조회를 중지했습니다.');sweep.running=false;$('sweepStop').hidden=true;}else message((reply&&reply.error)||'조회를 중지하지 못했습니다.');});
+$('sweepGrant')?.addEventListener('click',async()=>{
+ $('sweepGrant').disabled=true;
+ const reply=await sweepSays('grant',{},8000);
+ $('sweepGrant').disabled=false;
+ if(!reply||reply.ok===false){message('권한 허용 탭을 열지 못했습니다. 크롬 오른쪽 위 확장 아이콘을 눌러 「🚀 14개 게임사 전체 한번에 조회」를 눌러 주세요.');return;}
+ $('sweepGrant').hidden=true;
+ $('sweepStatus').textContent='새로 열린 탭에서 「14개 게임사 권한 한 번에 허용」을 눌러 주세요. 허용하면 조회가 바로 시작됩니다.';
+ message('게임사 권한 허용 탭을 열었습니다.');
+});
+
+(async()=>{
+ for(const wait of [0,500,1200]){
+  if(wait)await new Promise(r=>setTimeout(r,wait));
+  if(sweep.installed)break;
+  const version=await sweepPing(700);
+  if(version){sweep.installed=true;sweep.version=version||sweep.version;break;}
+ }
+ renderSweepBase();
+})();
+const privatePane=$('private');
+if(privatePane)new MutationObserver(()=>{if(!privatePane.hidden)refreshSweepStatus();}).observe(privatePane,{attributes:true,attributeFilter:['hidden']});
