@@ -42,5 +42,6 @@ input[type=file]::file-selector-button{font:inherit;font-size:13px;margin-right:
 .manual-install summary::marker{color:#9fb8a9}
 .manual-install[open] summary{margin-bottom:6px}
 .manual-install code{background:#f3f6f3;border:1px solid #dce5df;border-radius:6px;padding:1px 6px;font-size:12.5px}
-#devices li.muted{display:block;margin:6px 0}
+#devices{list-style:none;padding:0;margin:8px 0}
+#devices li.muted{display:block;margin:6px 0;font-size:13px}
 @media(max-width:500px){.install-btn{width:100%}}
