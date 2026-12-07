@@ -1,5 +1,6 @@
 import {config} from './owner-config.js';
 import {providers,monthRows,balanceText,freshness} from './owner-model.js';
+import {gameLinks} from './owner-game-links.js';
 import './supabase-2.57.4.js';
 const $=id=>document.getElementById(id),client=window.supabase.createClient(config.url,config.key,{auth:{persistSession:true,storage:sessionStorage,storageKey:'sm-operations-auth',detectSessionInUrl:true}});
 let generation=0,timer;const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
@@ -144,6 +145,27 @@ async function review(r,status){
  await load();
  message((status==='approved'?'승인했습니다.':'반려했습니다.')+(deleted?' 사업자등록증 파일도 저장소에서 삭제했습니다.':deleteFailed?' 다만 서류 파일은 지우지 못해 서버에 보관 중입니다.':''));
 }
+
+/* ── 게임사 바로 열기 ────────────────────────────────────────────────────── */
+// 승인된 사장님 대시보드(#private) 안에서만 보입니다. 주소는 확장프로그램 providers.js와 같습니다.
+function renderGameLinks(){
+ const grid=$('gameLinkGrid');if(!grid)return;
+ const link=(href,text,cls)=>{const a=node('a',text,'gl-btn'+(cls?' '+cls:''));a.href=href;a.target='_blank';a.rel='noopener';return a;};
+ const cards=gameLinks.map(g=>{
+  const card=node('article',null,'game-link');
+  card.append(node('h3',g.name));
+  const row=node('div',null,'game-link-actions');
+  row.append(link(g.login,'로그인','primary'));
+  if(g.balance)row.append(link(g.balance,'잔여량'));
+  if(g.payment)row.append(link(g.payment,'결제내역'));
+  card.append(row);
+  return card;
+ });
+ grid.replaceChildren(...cards);
+ const count=$('gameLinkCount');
+ if(count)count.textContent='게임사 '+gameLinks.length+'곳 · 결제내역 '+gameLinks.filter(g=>g.payment).length+'곳';
+}
+renderGameLinks();
 
 /* ── 화면 상태 ───────────────────────────────────────────────────────────── */
 function clear(){generation++;clearTimeout(timer);$('private').hidden=true;$('pendingPanel').hidden=true;$('loginPanel').hidden=false;$('logout').hidden=true;$('erp').hidden=true;$('adminApprovalPanel').hidden=true;for(const id of ['cards','months','devices','adminList'])$(id).replaceChildren();$('storeName').value='';$('password').value='';$('verifyDoc').value='';$('verifyDocInfo').hidden=true;$('verifyDocPreview').hidden=true;$('verifyBizNo').value='';$('verifyStore').value='';if(window.NativeOwner)NativeOwner.clearSession();}

@@ -45,3 +45,14 @@ input[type=file]::file-selector-button{font:inherit;font-size:13px;margin-right:
 #devices{list-style:none;padding:0;margin:8px 0}
 #devices li.muted{display:block;margin:6px 0;font-size:13px}
 @media(max-width:500px){.install-btn{width:100%}}
+/* 게임사 바로 열기 */
+.game-links{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:12px;margin:4px 0 14px}
+.game-link{display:flex;flex-direction:column;gap:10px;border:1px solid #e1e8df;border-radius:12px;padding:14px;background:#fcfdfa}
+.game-link h3{font-size:15px;margin:0}
+.game-link-actions{display:flex;flex-wrap:wrap;gap:6px}
+.gl-btn{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 13px;border:1px solid #b9cdbf;border-radius:9px;background:#f8faf7;color:#224f3c;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap}
+.gl-btn:hover{background:#eef4ef;border-color:#8fb3a0}
+.gl-btn:focus-visible{outline:2px solid #20583f;outline-offset:2px}
+.gl-btn.primary{background:#20583f;border-color:#20583f;color:#fff}
+.gl-btn.primary:hover{background:#1a4a35;border-color:#1a4a35}
+@media(max-width:500px){.game-links{grid-template-columns:1fr;gap:8px}.game-link{padding:12px}.game-link-actions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}.gl-btn{min-height:44px;padding:8px 10px}}
