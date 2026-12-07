@@ -31,3 +31,16 @@ input[type=file]::file-selector-button{font:inherit;font-size:13px;margin-right:
 .doc-field label{min-width:0;flex:none}
 #signupDocPreview{align-self:flex-start}
 #signupForm{display:grid;align-items:stretch;gap:18px}#signupForm label,#resendForm label{font-size:16px;min-width:0}#signupForm p{margin:0}#signupForm input[type=checkbox]{width:22px;height:22px;flex:none;align-self:flex-start}#signupForm p label{flex-direction:row;align-items:flex-start;line-height:1.6}#signupPanel,#signupNext,#signupVerified{max-width:650px}#signupMessage{min-height:24px;color:#8d541b}
+/* 웹 스토어 설치 버튼 */
+.install-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0 10px}
+.install-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;text-decoration:none;font-weight:800;font-size:15px;border:1px solid #20583f;border-radius:12px;padding:14px 22px;box-shadow:0 2px 0 #16422f;transition:background .15s ease,transform .15s ease}
+.install-btn:hover{background:#1a4a35;transform:translateY(-1px)}
+.install-btn:active{transform:none;box-shadow:none}
+.install-btn:focus-visible{outline:3px solid #9fc9ae;outline-offset:2px}
+.manual-install{margin-top:16px;border-top:1px solid #e1e8df;padding-top:12px}
+.manual-install summary{cursor:pointer;font-size:13px;font-weight:700;color:#43705b}
+.manual-install summary::marker{color:#9fb8a9}
+.manual-install[open] summary{margin-bottom:6px}
+.manual-install code{background:#f3f6f3;border:1px solid #dce5df;border-radius:6px;padding:1px 6px;font-size:12.5px}
+#devices li.muted{display:block;margin:6px 0}
+@media(max-width:500px){.install-btn{width:100%}}
