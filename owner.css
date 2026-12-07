@@ -56,18 +56,28 @@ input[type=file]::file-selector-button{font:inherit;font-size:13px;margin-right:
 .gl-btn.primary{background:#20583f;border-color:#20583f;color:#fff}
 .gl-btn.primary:hover{background:#1a4a35;border-color:#1a4a35}
 @media(max-width:500px){.game-links{grid-template-columns:1fr;gap:8px}.game-link{padding:12px}.game-link-actions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}.gl-btn{min-height:44px;padding:8px 10px}}
-/* 14개 게임사 한번에 조회 */
+/* 14개 게임사 통합 조회 · 카드 */
 #sweepPanel .row{margin:10px 0 6px}
 #sweepStart{font-size:15px;font-weight:800;padding:14px 20px}
-#sweepPanel #sweepStatus{min-height:22px;margin:6px 0 4px}
-#sweepList{list-style:none;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
-.sweep-item{display:block;border:1px solid #e4ece6;border-radius:12px;padding:12px 14px;margin:0;background:#fbfdfa}
-.sweep-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.sweep-head strong{font-size:14px}
+#sweepPanel #sweepStatus{min-height:22px;margin:6px 0 0}
+#sweepPanel .panel-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sweep-read{font-size:12px;margin:0 0 14px}
+#cards.cards{grid-template-columns:repeat(auto-fill,minmax(244px,1fr));gap:12px;margin:16px 0 2px}
+.gw-card{display:flex;flex-direction:column;gap:4px;border:1px solid #e1e8df;border-radius:14px;padding:14px 15px 13px;background:#fcfdfa}
+.gw-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
+.gw-head h3{font-size:15px;margin:0}
+.gw-value{font-size:23px;line-height:1.25;font-weight:800;letter-spacing:-.6px;margin:8px 0 0;overflow-wrap:anywhere}
+.gw-value.small{font-size:16px;letter-spacing:0}
+.gw-extra{font-size:11.5px;font-weight:700;color:#43705b;margin:2px 0 0;line-height:1.45;overflow-wrap:anywhere}
+.gw-pay{font-size:12.5px;color:#3f5c4d;margin:5px 0 0;line-height:1.5}.gw-pay b{font-weight:800}
+.gw-stamp{font-size:11.5px;color:#7c8f85;margin:3px 0 0;line-height:1.45}
+.gw-btns{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin-top:10px}
+.gw-btns .gl-btn{min-width:0;padding:8px 6px}
 .sweep-chip{font-size:11px;font-weight:800;border-radius:999px;padding:3px 10px;background:#eef3ee;color:#43705b;white-space:nowrap}
 .sweep-chip.ok,.sweep-chip.no_record{background:#e8f5ec;color:#1f6b45}
 .sweep-chip.login_required,.sweep-chip.challenge,.sweep-chip.access_required{background:#fdf3e3;color:#8d541b}
 .sweep-chip.error,.sweep-chip.permission{background:#fdecec;color:#a63636}
 .sweep-chip.skipped{background:#f1f4f2;color:#7b8d84}
-.sweep-detail{font-size:12.5px;color:#5f776b;margin:6px 0 0;line-height:1.55;word-break:break-word}
-@media(max-width:500px){#sweepStart{width:100%}#sweepList{grid-template-columns:1fr}#sweepPanel .row button{width:100%}}
+.sweep-chip.waiting{background:#f1f4f2;color:#7b8d84}
+@media(max-width:640px){#cards.cards{grid-template-columns:1fr 1fr;gap:8px}.gw-card{padding:12px}.gw-value{font-size:19px}.gw-value.small{font-size:14px}}
+@media(max-width:500px){#sweepStart{width:100%}#sweepPanel .row button{width:100%}#cards.cards{grid-template-columns:1fr}.gw-card{padding:13px 14px}.gw-value{font-size:22px}.gw-btns .gl-btn{min-height:44px;font-size:13px}}

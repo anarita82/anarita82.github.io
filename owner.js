@@ -1,5 +1,5 @@
 import {config} from './owner-config.js';
-import {providers,monthRows,balanceText,freshness} from './owner-model.js';
+import {providers,monthRows,balanceText} from './owner-model.js';
 import {gameLinks} from './owner-game-links.js';
 import './supabase-2.57.4.js';
 const $=id=>document.getElementById(id),client=window.supabase.createClient(config.url,config.key,{auth:{persistSession:true,storage:sessionStorage,storageKey:'sm-operations-auth',detectSessionInUrl:true}});
@@ -146,29 +146,80 @@ async function review(r,status){
  message((status==='approved'?'승인했습니다.':'반려했습니다.')+(deleted?' 사업자등록증 파일도 저장소에서 삭제했습니다.':deleteFailed?' 다만 서류 파일은 지우지 못해 서버에 보관 중입니다.':''));
 }
 
-/* ── 게임사 바로 열기 ────────────────────────────────────────────────────── */
+/* ── 14개 게임사 통합 카드 (잔여량 · 올해 결제 · 바로 열기) ───────────────── */
 // 승인된 사장님 대시보드(#private) 안에서만 보입니다. 주소는 확장프로그램 providers.js와 같습니다.
-function renderGameLinks(){
- const grid=$('gameLinkGrid');if(!grid)return;
- const link=(href,text,cls)=>{const a=node('a',text,'gl-btn'+(cls?' '+cls:''));a.href=href;a.target='_blank';a.rel='noopener';return a;};
- const cards=gameLinks.map(g=>{
-  const card=node('article',null,'game-link');
-  card.append(node('h3',g.name));
-  const row=node('div',null,'game-link-actions');
-  row.append(link(g.login,'로그인','primary'));
-  if(g.balance)row.append(link(g.balance,'잔여량'));
-  if(g.payment)row.append(link(g.payment,'결제내역'));
-  card.append(row);
+// 일괄 조회 상태(#sweepList)와 잔여량 카드(#cards), 바로 열기(#gameLinkGrid)를 게임사 1장으로 합쳤습니다.
+const LINK_BY_ID=new Map(gameLinks.map(g=>[g.id,g]));
+let ledger=null,sweepResults=[],sweepView=null;
+const ledgerBalanceRows=id=>((ledger&&ledger.statuses)||[]).filter(r=>r.provider===id&&r.mode==='balance');
+function ledgerYearTotal(id){
+ const year=Number($('year').value);
+ const rows=((ledger&&ledger.months)||[]).filter(r=>r.provider===id&&String(r.month||'').slice(0,4)===String(year));
+ if(!rows.length)return null;
+ return rows.reduce((a,r)=>({sum:a.sum+(Number(r.net)||0),count:a.count+(Number(r.count)||0)}),{sum:0,count:0});
+}
+function cardState(name,rows,res){
+ if(res)return {label:SWEEP_LABEL[res.status]||'확인',cls:'sweep-chip '+(res.status||'')};
+ if(sweepView&&sweepView.running)return {label:sweepView.name&&sweepView.name===name?'조회 중':'대기',cls:'sweep-chip waiting'};
+ if(rows&&rows.length){
+  if(rows.some(r=>r.status==='ok'))return {label:'확인됨',cls:'sweep-chip ok'};
+  if(rows.some(r=>r.status==='login_required'||r.status==='challenge'))return {label:'로그인 필요',cls:'sweep-chip login_required'};
+  if(rows.every(r=>r.status==='no_record'))return {label:'내역 없음',cls:'sweep-chip no_record'};
+  return {label:'이전 값',cls:'sweep-chip skipped'};
+ }
+ return {label:'미확인',cls:'sweep-chip waiting'};
+}
+function cardBalance(rows,res){
+ if(res&&res.balance&&res.balance.status==='ok'&&res.balance.display)return {text:res.balance.display,small:false,extra:''};
+ if(!rows.length)return {text:'미확인',small:true,extra:''};
+ const ok=rows.filter(r=>r.status==='ok');
+ if(!ok.length)return {text:'미확인',small:true,extra:''};
+ const text=balanceText(ok[0]);
+ const extra=rows.map((r,i)=>({r,slot:i+1})).filter(x=>x.r!==ok[0]).map(x=>'장부 '+x.slot+' · '+(x.r.status==='ok'?balanceText(x.r):'미확인')).join(' / ');
+ return {text,small:text.length>13,extra};
+}
+function cardStamp(rows,res){
+ const row=rows.find(r=>r.observed_at)||rows[0];
+ const at=(res&&res.checkedAt)||(row&&row.observed_at);
+ const note=(res&&res.message)||'';
+ return [at?'최근 확인 '+stamp(at):'아직 확인하지 않음',note].filter(Boolean).join(' · ');
+}
+function renderCards(){
+ const box=$('cards');if(!box)return;
+ const cards=providers.map(([id,name])=>{
+  const gate=LINK_BY_ID.get(id)||{login:'',balance:'',payment:''};
+  const rows=ledgerBalanceRows(id);
+  const res=sweepResults.find(r=>r.id===id)||null;
+  const card=node('article',null,'gw-card');
+  card.dataset.provider=id;
+  const head=node('div',null,'gw-head');
+  head.append(node('h3',name));
+  const state=cardState(name,rows,res);
+  head.append(node('span',state.label,state.cls));
+  card.append(head);
+  const bal=cardBalance(rows,res);
+  card.append(node('p',bal.text,'gw-value'+(bal.small?' small':'')));
+  if(bal.extra)card.append(node('p',bal.extra,'gw-extra'));
+  const pay=node('p',null,'gw-pay');
+  const tot=ledgerYearTotal(id);
+  if(tot===null)pay.append(document.createTextNode('올해 결제 미확인'));
+  else{pay.append(document.createTextNode('올해 결제 '),node('b',won(tot.sum)),document.createTextNode(tot.count?' · '+tot.count+'건':''));}
+  if(res&&res.payment&&res.payment.status==='ok')pay.append(document.createTextNode(' · 이번 조회 '+(Number(res.payment.count)||0)+'건 '+won(Number(res.payment.total)||0)));
+  card.append(pay);
+  card.append(node('p',cardStamp(rows,res),'gw-stamp'));
+  const btns=node('div',null,'gw-btns');
+  const link=(href,text,cls)=>{const a=node('a',text,'gl-btn'+(cls?' '+cls:''));a.href=href;a.target='_blank';a.rel='noopener';a.title=name+' '+text;return a;};
+  if(gate.login)btns.append(link(gate.login,'로그인','primary'));
+  if(gate.balance)btns.append(link(gate.balance,'잔여량',''));
+  if(gate.payment)btns.append(link(gate.payment,'결제내역',''));
+  card.append(btns);
   return card;
  });
- grid.replaceChildren(...cards);
- const count=$('gameLinkCount');
- if(count)count.textContent='게임사 '+gameLinks.length+'곳 · 결제내역 '+gameLinks.filter(g=>g.payment).length+'곳';
+ box.replaceChildren(...cards);
 }
-renderGameLinks();
 
 /* ── 화면 상태 ───────────────────────────────────────────────────────────── */
-function clear(){generation++;clearTimeout(timer);$('private').hidden=true;$('pendingPanel').hidden=true;$('loginPanel').hidden=false;$('logout').hidden=true;$('erp').hidden=true;$('adminApprovalPanel').hidden=true;for(const id of ['cards','months','devices','adminList'])$(id).replaceChildren();$('storeName').value='';$('password').value='';$('verifyDoc').value='';$('verifyDocInfo').hidden=true;$('verifyDocPreview').hidden=true;$('verifyBizNo').value='';$('verifyStore').value='';if(window.NativeOwner)NativeOwner.clearSession();}
+function clear(){generation++;clearTimeout(timer);ledger=null;sweepResults=[];sweepView=null;$('private').hidden=true;$('pendingPanel').hidden=true;$('loginPanel').hidden=false;$('logout').hidden=true;$('erp').hidden=true;$('adminApprovalPanel').hidden=true;for(const id of ['cards','months','devices','adminList'])$(id).replaceChildren();$('storeName').value='';$('password').value='';$('verifyDoc').value='';$('verifyDocInfo').hidden=true;$('verifyDocPreview').hidden=true;$('verifyBizNo').value='';$('verifyStore').value='';if(window.NativeOwner)NativeOwner.clearSession();}
 async function load(){const current=++generation;clearTimeout(timer);const {data:{session}}=await client.auth.getSession();if(current!==generation)return 'stale';if(!session){clear();return 'signed-out';}const year=Number($('year').value);if(!Number.isInteger(year)||year<2020||year>2100){message('연도를 확인해 주세요.');return 'error';}
  if(window.NativeOwner&&session.user?.id)NativeOwner.saveSession(JSON.stringify({uid:session.user.id,access:session.access_token,refresh:session.refresh_token}));
  const ver=await verificationStatus();if(current!==generation)return 'stale';
@@ -184,7 +235,7 @@ async function load(){const current=++generation;clearTimeout(timer);const {data
  let erp={error:true};try{const res=await client.rpc('sm_is_operator');if(!res.error)erp={data:res.data};}catch{}if(current!==generation)return 'stale';
  const operator=isOps||erp.data===true;
  $('erp').hidden=erp.error||erp.data!==true;$('erp').href='https://anarita82.github.io/operations.html';
- const cards=[];for(const [id,name]of providers){const rows=(data.statuses||[]).filter(x=>x.provider===id&&x.mode==='balance');if(!rows.length)rows.push(null);rows.forEach((r,i)=>{const card=node('article',null,'card');card.append(node('h3',name+(rows.length>1?' · 장부 '+(i+1):'')),node('p',balanceText(r),'value'),node('p',freshness(r),'stamp warning'),node('p',stamp(r?.observed_at),'stamp'));cards.push(card);});}$('cards').replaceChildren(...cards);
+ ledger=data;renderCards();
  const head=node('tr');head.append(node('th','게임사'));for(let i=1;i<=12;i++)head.append(node('th',i+'월'));$('head').replaceChildren(head);
  $('months').replaceChildren(...monthRows(data,year).map(r=>{const tr=node('tr');tr.append(node('th',r.name));for(const m of r.months){const td=node('td',m.net==null?'미확인':won(m.net),m.net==null?'unknown':'');td.title=m.state==='confirmed_empty'?'조회 기간 확인 · 내역 없음':m.net==null?'아직 조회하지 못함':m.count+'건';tr.append(td);}return tr;}));
  $('devices').replaceChildren(...((data.devices||[]).map(d=>{const li=node('li');li.append(node('span',d.name+' · '+(d.revoked?'연결 해제됨':'최근 '+stamp(d.lastSeen))));if(!d.revoked){const b=node('button','PC 연결 해제');b.addEventListener('click',()=>act(async()=>{if(!confirm(d.name+'의 업로드 권한을 해제할까요?'))return;await rpc('gw_revoke_pc',{p_device:d.id});await load();}));li.append(b);}return li;})).concat(data.devices?.length?[]:[node('li','아직 연결된 PC가 없습니다. 위의 ‘Chrome 웹 스토어에서 설치’로 확장프로그램을 설치한 뒤 ‘이 PC 연결’을 눌러 주세요.','muted')]));
@@ -303,23 +354,12 @@ function renderSweepBase(){
  }
  install.hidden=true;
  if(sweep.running)return;
- badge.textContent='준비됨';badge.classList.remove('warning-badge');start.disabled=false;
+ badge.textContent='확장 v'+(sweep.version||SWEEP_NEED)+' 연결됨';badge.classList.remove('warning-badge');start.disabled=false;
  status.textContent='매장 PC 크롬에서 아래 버튼을 누르면 14곳을 차례로 조회합니다. 로그인이 풀린 게임사는 「로그인 필요」로 표시되고 다음 게임사로 넘어갑니다.';
 }
-function renderSweepList(results){
- const list=$('sweepList');if(!list)return;
- list.replaceChildren(...(results||[]).map(r=>{
-  const li=node('li',null,'sweep-item');
-  const head=node('div',null,'sweep-head');
-  head.append(node('strong',r.name),node('span',SWEEP_LABEL[r.status]||r.status,'sweep-chip '+(r.status||'')));
-  li.append(head);
-  const detail=[];
-  if(r.balance&&r.balance.status==='ok'&&r.balance.display)detail.push('잔여량 '+r.balance.display);
-  if(r.payment&&r.payment.status==='ok')detail.push('결제 '+(r.payment.count||0)+'건'+(r.payment.total?(' · '+won(r.payment.total)):''));
-  if(r.message)detail.push(r.message);
-  if(detail.length)li.append(node('p',detail.join(' · '),'sweep-detail'));
-  return li;
- }));
+function renderSweepResults(results){
+ sweepResults=Array.isArray(results)?results:[];
+ renderCards();
 }
 function renderSweepState(state){
  const badge=$('sweepBadge'),status=$('sweepStatus'),grant=$('sweepGrant'),stop=$('sweepStop');
@@ -327,13 +367,14 @@ function renderSweepState(state){
  if(!state){renderSweepBase();return;}
  if(state.running){
   sweep.running=true;stop.hidden=false;grant.hidden=true;
+  sweepView={running:true,position:state.position,name:state.name,step:state.step};
   badge.textContent=(state.position||0)+'/'+(state.total||14)+' 확인 중';badge.classList.add('warning-badge');
   status.textContent=(state.position||0)+'/'+(state.total||14)+' '+(state.name||'')+' '+(state.step||'조회 중')+'…';
-  if(state.results)renderSweepList(state.results);
+  if(state.results)renderSweepResults(state.results);else renderCards();
   return;
  }
- sweep.running=false;stop.hidden=true;
- if(state.results&&state.results.length)renderSweepList(state.results);
+ sweep.running=false;stop.hidden=true;sweepView=null;
+ if(state.results&&state.results.length)renderSweepResults(state.results);else renderCards();
  const c=state.counts||{};
  if(state.error){badge.textContent='조회 실패';badge.classList.add('warning-badge');status.textContent=state.error;return;}
  if(state.results&&state.results.length){
