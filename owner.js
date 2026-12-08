@@ -181,8 +181,15 @@ function cardBalance(rows,res){
 function cardStamp(rows,res){
  const row=rows.find(r=>r.observed_at)||rows[0];
  const at=(res&&res.checkedAt)||(row&&row.observed_at);
- const note=(res&&res.message)||'';
- return [at?'최근 확인 '+stamp(at):'아직 확인하지 않음',note].filter(Boolean).join(' · ');
+ return at?'최근 확인 '+stamp(at):'아직 확인하지 않음';
+}
+// 카드에 남길 안내 — 결제를 모두 확인하지 못했으면 그 이유(적용되지 않은 달·화면 구성)를 그대로 보여 준다.
+function cardNote(res){
+ if(!res)return '';
+ const sweep=(res.message||'').trim();
+ const pay=((res.payment&&res.payment.message)||'').trim();
+ if(sweep&&pay&&sweep!==pay)return sweep+' '+pay;
+ return sweep||pay;
 }
 function renderCards(){
  const box=$('cards');if(!box)return;
@@ -207,6 +214,8 @@ function renderCards(){
   if(res&&res.payment&&res.payment.status==='ok')pay.append(document.createTextNode(' · 이번 조회 '+(Number(res.payment.count)||0)+'건 '+won(Number(res.payment.total)||0)));
   card.append(pay);
   card.append(node('p',cardStamp(rows,res),'gw-stamp'));
+  const note=cardNote(res);
+  if(note){const p=node('p',note,'gw-stamp gw-note');p.title=note;card.append(p);}
   const btns=node('div',null,'gw-btns');
   const link=(href,text,cls)=>{const a=node('a',text,'gl-btn'+(cls?' '+cls:''));a.href=href;a.target='_blank';a.rel='noopener';a.title=name+' '+text;return a;};
   if(gate.login)btns.append(link(gate.login,'로그인','primary'));
@@ -315,9 +324,9 @@ act(async()=>{
  if(loadError&&$('private').hidden&&$('pendingPanel').hidden)throw loadError;
 });
 
-/* ── 14개 게임사 한번에 조회(크롬 확장 v0.2.6과 postMessage로 대화) ───────── */
-/* 배포 ZIP·스토어 안내는 v0.2.6으로 쓴다. 달별 결제 집계는 v0.2.6부터라 그 아래 버전은 업데이트를 안내한다. */
-const SWEEP_PAGE='sm-owner-page',SWEEP_EXT='sm-owner-ext',SWEEP_NEED='0.2.6';
+/* ── 14개 게임사 한번에 조회(크롬 확장 v0.2.7과 postMessage로 대화) ───────── */
+/* 배포 ZIP·스토어 안내는 v0.2.7으로 쓴다. 달별 결제 집계는 v0.2.7부터라 그 아래 버전은 업데이트를 안내한다. */
+const SWEEP_PAGE='sm-owner-page',SWEEP_EXT='sm-owner-ext',SWEEP_NEED='0.2.7';
 const sweep={installed:false,version:'',running:false,busy:false,waiting:new Map(),pingers:new Map()};
 const SWEEP_LABEL={ok:'완료',no_record:'내역 없음',login_required:'로그인 필요',challenge:'인증 필요',access_required:'IP·권한 확인',permission:'권한 필요',error:'오류',skipped:'건너뜀',pending:'확인 안 됨'};
 
@@ -345,12 +354,12 @@ function renderSweepBase(){
  stop.hidden=!sweep.running;
  if(!sweep.installed){
   badge.textContent='확장 미설치';badge.classList.add('warning-badge');grant.hidden=true;install.hidden=false;
-  status.textContent='크롬 확장프로그램(v0.2.6)을 설치하면 이 버튼으로 14곳을 한 번에 조회할 수 있습니다. 아래 「연결된 매장 PC」에서 설치하거나 ZIP을 받아 주세요.';
+  status.textContent='크롬 확장프로그램(v0.2.7)을 설치하면 이 버튼으로 14곳을 한 번에 조회할 수 있습니다. 아래 「연결된 매장 PC」에서 설치하거나 ZIP을 받아 주세요.';
   return;
  }
  if(!versionAtLeast(sweep.version,SWEEP_NEED)){
   badge.textContent='확장 업데이트 필요';badge.classList.add('warning-badge');grant.hidden=true;install.hidden=false;
-  status.textContent='설치된 확장프로그램은 v'+(sweep.version||'알 수 없음')+'입니다. ZIP(v0.2.6)으로 업데이트하면 14곳 한번에 조회가 켜집니다. 웹 스토어에 v0.2.6이 게시되면 자동 업데이트됩니다.';
+  status.textContent='설치된 확장프로그램은 v'+(sweep.version||'알 수 없음')+'입니다. ZIP(v0.2.7)으로 업데이트하면 14곳 한번에 조회가 켜집니다. 웹 스토어에 v0.2.7이 게시되면 자동 업데이트됩니다.';
   return;
  }
  install.hidden=true;
@@ -411,8 +420,8 @@ window.addEventListener('message',event=>{
 
 async function startSweep(){
  if(sweep.busy||sweep.running)return;
- if(!sweep.installed){message('크롬 확장프로그램(v0.2.6)이 필요합니다. 아래 「연결된 매장 PC」에서 설치하거나 ZIP으로 업데이트해 주세요.');$('pcInstall')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
- if(!versionAtLeast(sweep.version,SWEEP_NEED)){message('설치된 확장프로그램이 v'+(sweep.version||'알 수 없음')+'입니다. ZIP(v0.2.6)으로 업데이트해 주세요.');$('pcInstall')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
+ if(!sweep.installed){message('크롬 확장프로그램(v0.2.7)이 필요합니다. 아래 「연결된 매장 PC」에서 설치하거나 ZIP으로 업데이트해 주세요.');$('pcInstall')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
+ if(!versionAtLeast(sweep.version,SWEEP_NEED)){message('설치된 확장프로그램이 v'+(sweep.version||'알 수 없음')+'입니다. ZIP(v0.2.7)으로 업데이트해 주세요.');$('pcInstall')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
  sweep.busy=true;$('sweepStart').disabled=true;$('sweepGrant').hidden=true;
  $('sweepBadge').textContent='시작하는 중';$('sweepStatus').textContent='확장프로그램에 조회를 요청하고 있습니다…';
  const reply=await sweepSays('sweep',{reason:'owner'},12000);
