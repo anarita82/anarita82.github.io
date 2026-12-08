@@ -421,7 +421,7 @@ async function startSweep(){
   if(reply&&reply.code==='permission'){
    $('sweepBadge').textContent='권한 필요';$('sweepBadge').classList.add('warning-badge');
    $('sweepGrant').hidden=false;
-   $('sweepStatus').textContent='게임사 '+(reply.missing&&reply.missing.length?reply.missing.length:14)+'곳의 접근 권한이 아직 없습니다. 「권한 1클릭 허용」을 누르면 크롬이 한 창에서 한 번에 물어봅니다.';
+   $('sweepStatus').textContent='게임사 사이트 '+(reply.missing&&reply.missing.length?reply.missing.length:14)+'곳의 접근 권한이 아직 없습니다. 「권한 1클릭 허용」을 누르면 크롬이 한 창에서 한 번에 물어봅니다.';
    return;
   }
   if(reply&&reply.code==='not_paired'){message('확장프로그램에서 이 PC를 먼저 연결해 주세요. 크롬 오른쪽 위 확장 아이콘 → 이 PC 연결.');return;}
