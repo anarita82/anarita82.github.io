@@ -315,8 +315,8 @@ act(async()=>{
  if(loadError&&$('private').hidden&&$('pendingPanel').hidden)throw loadError;
 });
 
-/* ── 14개 게임사 한번에 조회(크롬 확장 v0.2.3과 postMessage로 대화) ───────── */
-/* 배포 ZIP·스토어 안내는 v0.2.3으로 쓰지만, 14곳 조회는 v0.2.2 이상이면 그대로 동작한다. */
+/* ── 14개 게임사 한번에 조회(크롬 확장 v0.2.4과 postMessage로 대화) ───────── */
+/* 배포 ZIP·스토어 안내는 v0.2.4으로 쓰지만, 14곳 조회는 v0.2.2 이상이면 그대로 동작한다. */
 const SWEEP_PAGE='sm-owner-page',SWEEP_EXT='sm-owner-ext',SWEEP_NEED='0.2.2';
 const sweep={installed:false,version:'',running:false,busy:false,waiting:new Map(),pingers:new Map()};
 const SWEEP_LABEL={ok:'완료',no_record:'내역 없음',login_required:'로그인 필요',challenge:'인증 필요',access_required:'IP·권한 확인',permission:'권한 필요',error:'오류',skipped:'건너뜀',pending:'확인 중'};
@@ -345,12 +345,12 @@ function renderSweepBase(){
  stop.hidden=!sweep.running;
  if(!sweep.installed){
   badge.textContent='확장 미설치';badge.classList.add('warning-badge');grant.hidden=true;install.hidden=false;
-  status.textContent='크롬 확장프로그램(v0.2.3)을 설치하면 이 버튼으로 14곳을 한 번에 조회할 수 있습니다. 아래 「연결된 매장 PC」에서 설치하거나 ZIP을 받아 주세요.';
+  status.textContent='크롬 확장프로그램(v0.2.4)을 설치하면 이 버튼으로 14곳을 한 번에 조회할 수 있습니다. 아래 「연결된 매장 PC」에서 설치하거나 ZIP을 받아 주세요.';
   return;
  }
  if(!versionAtLeast(sweep.version,SWEEP_NEED)){
   badge.textContent='확장 업데이트 필요';badge.classList.add('warning-badge');grant.hidden=true;install.hidden=false;
-  status.textContent='설치된 확장프로그램은 v'+(sweep.version||'알 수 없음')+'입니다. ZIP(v0.2.3)으로 업데이트하면 14곳 한번에 조회가 켜집니다. 웹 스토어에 v0.2.3이 게시되면 자동 업데이트됩니다.';
+  status.textContent='설치된 확장프로그램은 v'+(sweep.version||'알 수 없음')+'입니다. ZIP(v0.2.4)으로 업데이트하면 14곳 한번에 조회가 켜집니다. 웹 스토어에 v0.2.4이 게시되면 자동 업데이트됩니다.';
   return;
  }
  install.hidden=true;
@@ -411,8 +411,8 @@ window.addEventListener('message',event=>{
 
 async function startSweep(){
  if(sweep.busy||sweep.running)return;
- if(!sweep.installed){message('크롬 확장프로그램(v0.2.3)이 필요합니다. 아래 「연결된 매장 PC」에서 설치하거나 ZIP으로 업데이트해 주세요.');$('pcInstall')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
- if(!versionAtLeast(sweep.version,SWEEP_NEED)){message('설치된 확장프로그램이 v'+(sweep.version||'알 수 없음')+'입니다. ZIP(v0.2.3)으로 업데이트해 주세요.');$('pcInstall')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
+ if(!sweep.installed){message('크롬 확장프로그램(v0.2.4)이 필요합니다. 아래 「연결된 매장 PC」에서 설치하거나 ZIP으로 업데이트해 주세요.');$('pcInstall')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
+ if(!versionAtLeast(sweep.version,SWEEP_NEED)){message('설치된 확장프로그램이 v'+(sweep.version||'알 수 없음')+'입니다. ZIP(v0.2.4)으로 업데이트해 주세요.');$('pcInstall')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
  sweep.busy=true;$('sweepStart').disabled=true;$('sweepGrant').hidden=true;
  $('sweepBadge').textContent='시작하는 중';$('sweepStatus').textContent='확장프로그램에 조회를 요청하고 있습니다…';
  const reply=await sweepSays('sweep',{reason:'owner'},12000);
