@@ -237,7 +237,7 @@ async function load(){const current=++generation;clearTimeout(timer);const {data
  $('erp').hidden=erp.error||erp.data!==true;$('erp').href='https://anarita82.github.io/operations.html';
  ledger=data;renderCards();
  const head=node('tr');head.append(node('th','게임사'));for(let i=1;i<=12;i++)head.append(node('th',i+'월'));$('head').replaceChildren(head);
- $('months').replaceChildren(...monthRows(data,year).map(r=>{const tr=node('tr');tr.append(node('th',r.name));for(const m of r.months){const td=node('td',m.net==null?'미확인':won(m.net),m.net==null?'unknown':'');td.title=m.state==='confirmed_empty'?'조회 기간 확인 · 내역 없음':m.net==null?'아직 조회하지 못함':m.count+'건';tr.append(td);}return tr;}));
+ $('months').replaceChildren(...monthRows(data,year,sweepResults).map(r=>{const tr=node('tr');tr.append(node('th',r.name));for(const m of r.months){const td=node('td',m.net==null?'미확인':won(m.net),m.net==null?'unknown':'');td.title=m.state==='confirmed_empty'?'조회 기간 확인 · 내역 없음':m.net==null?'아직 조회하지 못함':m.count+'건';tr.append(td);}return tr;}));
  $('devices').replaceChildren(...((data.devices||[]).map(d=>{const li=node('li');li.append(node('span',d.name+' · '+(d.revoked?'연결 해제됨':'최근 '+stamp(d.lastSeen))));if(!d.revoked){const b=node('button','PC 연결 해제');b.addEventListener('click',()=>act(async()=>{if(!confirm(d.name+'의 업로드 권한을 해제할까요?'))return;await rpc('gw_revoke_pc',{p_device:d.id});await load();}));li.append(b);}return li;})).concat(data.devices?.length?[]:[node('li','아직 연결된 PC가 없습니다. 위의 ‘Chrome 웹 스토어에서 설치’로 확장프로그램을 설치한 뒤 ‘이 PC 연결’을 눌러 주세요.','muted')]));
  await loadAdmin(operator,current);if(current!==generation)return 'stale';
  message(data.offline?'연결 실패 · 이 기기에 보관한 이전 장부입니다. 확인 시각을 확인해 주세요.':data.store?'내 매장 자료를 불러왔습니다.':'먼저 내 매장 이름을 저장해 주세요.');timer=setTimeout(()=>act(load),60000);return 'dashboard';
@@ -315,9 +315,9 @@ act(async()=>{
  if(loadError&&$('private').hidden&&$('pendingPanel').hidden)throw loadError;
 });
 
-/* ── 14개 게임사 한번에 조회(크롬 확장 v0.2.5과 postMessage로 대화) ───────── */
-/* 배포 ZIP·스토어 안내는 v0.2.5로 쓴다. 달별 결제 집계는 v0.2.5부터라 그 아래 버전은 업데이트를 안내한다. */
-const SWEEP_PAGE='sm-owner-page',SWEEP_EXT='sm-owner-ext',SWEEP_NEED='0.2.5';
+/* ── 14개 게임사 한번에 조회(크롬 확장 v0.2.6과 postMessage로 대화) ───────── */
+/* 배포 ZIP·스토어 안내는 v0.2.6으로 쓴다. 달별 결제 집계는 v0.2.6부터라 그 아래 버전은 업데이트를 안내한다. */
+const SWEEP_PAGE='sm-owner-page',SWEEP_EXT='sm-owner-ext',SWEEP_NEED='0.2.6';
 const sweep={installed:false,version:'',running:false,busy:false,waiting:new Map(),pingers:new Map()};
 const SWEEP_LABEL={ok:'완료',no_record:'내역 없음',login_required:'로그인 필요',challenge:'인증 필요',access_required:'IP·권한 확인',permission:'권한 필요',error:'오류',skipped:'건너뜀',pending:'확인 안 됨'};
 
@@ -345,12 +345,12 @@ function renderSweepBase(){
  stop.hidden=!sweep.running;
  if(!sweep.installed){
   badge.textContent='확장 미설치';badge.classList.add('warning-badge');grant.hidden=true;install.hidden=false;
-  status.textContent='크롬 확장프로그램(v0.2.5)을 설치하면 이 버튼으로 14곳을 한 번에 조회할 수 있습니다. 아래 「연결된 매장 PC」에서 설치하거나 ZIP을 받아 주세요.';
+  status.textContent='크롬 확장프로그램(v0.2.6)을 설치하면 이 버튼으로 14곳을 한 번에 조회할 수 있습니다. 아래 「연결된 매장 PC」에서 설치하거나 ZIP을 받아 주세요.';
   return;
  }
  if(!versionAtLeast(sweep.version,SWEEP_NEED)){
   badge.textContent='확장 업데이트 필요';badge.classList.add('warning-badge');grant.hidden=true;install.hidden=false;
-  status.textContent='설치된 확장프로그램은 v'+(sweep.version||'알 수 없음')+'입니다. ZIP(v0.2.5)으로 업데이트하면 14곳 한번에 조회가 켜집니다. 웹 스토어에 v0.2.5가 게시되면 자동 업데이트됩니다.';
+  status.textContent='설치된 확장프로그램은 v'+(sweep.version||'알 수 없음')+'입니다. ZIP(v0.2.6)으로 업데이트하면 14곳 한번에 조회가 켜집니다. 웹 스토어에 v0.2.6이 게시되면 자동 업데이트됩니다.';
   return;
  }
  install.hidden=true;
@@ -411,8 +411,8 @@ window.addEventListener('message',event=>{
 
 async function startSweep(){
  if(sweep.busy||sweep.running)return;
- if(!sweep.installed){message('크롬 확장프로그램(v0.2.5)이 필요합니다. 아래 「연결된 매장 PC」에서 설치하거나 ZIP으로 업데이트해 주세요.');$('pcInstall')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
- if(!versionAtLeast(sweep.version,SWEEP_NEED)){message('설치된 확장프로그램이 v'+(sweep.version||'알 수 없음')+'입니다. ZIP(v0.2.5)으로 업데이트해 주세요.');$('pcInstall')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
+ if(!sweep.installed){message('크롬 확장프로그램(v0.2.6)이 필요합니다. 아래 「연결된 매장 PC」에서 설치하거나 ZIP으로 업데이트해 주세요.');$('pcInstall')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
+ if(!versionAtLeast(sweep.version,SWEEP_NEED)){message('설치된 확장프로그램이 v'+(sweep.version||'알 수 없음')+'입니다. ZIP(v0.2.6)으로 업데이트해 주세요.');$('pcInstall')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
  sweep.busy=true;$('sweepStart').disabled=true;$('sweepGrant').hidden=true;
  $('sweepBadge').textContent='시작하는 중';$('sweepStatus').textContent='확장프로그램에 조회를 요청하고 있습니다…';
  const reply=await sweepSays('sweep',{reason:'owner'},12000);
