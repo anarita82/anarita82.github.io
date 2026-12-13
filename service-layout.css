@@ -109,3 +109,17 @@
 .service-online-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .service-online .button { min-height: 46px; padding-inline: 18px; font-size: 14.5px; }
 @media (min-width: 760px) { .service-online { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 26px; } }
+
+/* 생활꿀템픽(life-pick) 연결 섹션 — 수리·접수 기능과 독립된 큐레이션 링크 */
+.service-main .seoulmouse-section.life-pick-section { margin-top: 18px; padding-top: 26px; border-top: 1px solid var(--line); }
+.service-main .life-pick-section .heading-row { grid-template-columns: minmax(0, 1fr) minmax(240px, .9fr); gap: 20px; }
+.service-main .life-pick-section .heading-row > p { color: var(--muted-strong); font-size: 14px; line-height: 1.7; }
+.life-pick-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.life-pick-grid .feature-card { min-height: 0; padding: 26px; }
+.life-pick-grid .feature-card h3 { font-size: clamp(20px, 2.3vw, 26px); line-height: 1.4; }
+.life-pick-grid .feature-card p { color: var(--muted-strong); font-size: 15px; line-height: 1.8; }
+.life-pick-grid .detail-link-label { color: #ff8fa2; }
+@media (max-width: 760px) {
+  .service-main .life-pick-section .heading-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .life-pick-grid .feature-card { padding: 20px; }
+}
