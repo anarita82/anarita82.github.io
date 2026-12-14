@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <link rel="stylesheet" href="styles.css?v=20261207b1" />
 <link rel="stylesheet" href="store.css?v=20261118e5" />
-<link rel="stylesheet" href="ledger.css?v=20261118e5" />
+<link rel="stylesheet" href="ledger.css?v=20261214loan1" />
 <link rel="stylesheet" href="extra.css?v=20261118e5" />
 <link rel="stylesheet" href="polish.css?v=20261120a1" />
 <link rel="stylesheet" href="notice.css?v=20261124n2" />
@@ -482,6 +482,37 @@
     </section>
 
     <div id="lgMain" hidden>
+      <!-- 🏦 대출 현황 — 출납부 맨 위 요약 (잔액·월 상환·출금일) -->
+      <section class="card lg-loan" id="lgLoanCard">
+        <div class="lg-loan__head">
+          <h2>🏦 대출 현황</h2>
+          <span class="lg-loan__n" id="lgLoanCount">0건</span>
+          <button type="button" class="lg-loan__fold" id="lgLoanFold" aria-expanded="true">접기</button>
+        </div>
+        <div class="lg-loan__sum" id="lgLoanSumWrap">
+          <div class="lg-loan__box">
+            <span>총 대출 잔액</span>
+            <strong id="lgLoanSumBalance">0원</strong>
+            <em id="lgLoanSumBalanceExact">0원</em>
+          </div>
+          <div class="lg-loan__box">
+            <span>월 상환 합계</span>
+            <strong id="lgLoanSumMonthly">0원</strong>
+            <em id="lgLoanSumMonthlyExact">0원</em>
+          </div>
+        </div>
+        <p class="lg-loan__next" id="lgLoanNext" hidden></p>
+        <ul class="lg-loan__list" id="lgLoanList"></ul>
+        <p class="lg-loan__empty" id="lgLoanEmpty" hidden>
+          아직 등록된 대출이 없어요.<br />아래 <b>📋 붙여넣기</b>로 대출명·잔액·월납입·출금일을 한 번에 넣을 수 있어요.
+        </p>
+        <p class="lg-loan__note" id="lgLoanNote" hidden></p>
+        <div class="lg-loan__actions">
+          <button type="button" class="lg-loan__btn" id="lgLoanAdd">＋ 대출 추가</button>
+          <button type="button" class="lg-loan__btn" id="lgLoanPaste">📋 붙여넣기</button>
+        </div>
+      </section>
+
       <section class="card" style="margin-bottom:12px">
         <div class="card-head">
           <h2>💰 이번 달 정산</h2>
@@ -1662,6 +1693,66 @@
   </div>
 </div>
 
+<!-- 🏦 대출 추가·수정 -->
+<div class="modal" id="lgLoanModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__sheet">
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2 id="lgLoanTitle">🏦 대출 추가</h2>
+      <button class="sheet-close" id="lgLoanClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="field">
+      <label for="lgLoanName">대출명 <span class="req">*</span></label>
+      <input id="lgLoanName" type="text" maxlength="40" placeholder="예) 주택담보대출" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="lgLoanBalance">남은 잔액</label>
+      <input id="lgLoanBalance" type="text" inputmode="numeric" placeholder="예) 120,000,000" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="lgLoanMonthly">매월 상환액</label>
+      <input id="lgLoanMonthly" type="text" inputmode="numeric" placeholder="예) 620,000" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="lgLoanDay">매월 출금일</label>
+      <input id="lgLoanDay" type="text" inputmode="numeric" maxlength="12" placeholder="예) 10   ·   두 번이면 5·10" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="lgLoanMemo">메모 (선택)</label>
+      <input id="lgLoanMemo" type="text" maxlength="80" placeholder="예) ○○은행 · 연 4.2% 변동" autocomplete="off" />
+    </div>
+    <p class="form-error" id="lgLoanError" hidden></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn-primary" id="lgLoanSave">저장</button>
+      <button type="button" class="btn-ghost btn-danger" id="lgLoanDelete" hidden>삭제</button>
+    </div>
+  </div>
+</div>
+
+<!-- 🏦 대출 내역 붙여넣기 -->
+<div class="modal" id="lgLoanPasteModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__sheet">
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2>📋 대출 내역 붙여넣기</h2>
+      <button class="sheet-close" id="lgLoanPasteClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <p class="room-intro">대출 하나를 <b>한 줄로</b> 붙여넣으세요. 순서는 <b>대출명 · 잔액 · 월납입 · 출금일</b>이에요.<br />은행 안내 문자를 그대로 붙여넣어도 잔액·납입액·출금일을 읽어요.</p>
+    <textarea class="lg-paste-area" id="lgLoanPasteArea" placeholder="예) 주택담보대출 / 120,000,000 / 620,000 / 10일&#10;신용대출, 12,000,000, 350,000, 25일"></textarea>
+    <div class="sheet-actions" style="margin-top:8px">
+      <button type="button" class="btn-ghost btn-small" id="lgLoanParseBtn">자동으로 나누기</button>
+      <button type="button" class="btn-ghost btn-small" id="lgLoanPasteSample">형식 예시</button>
+    </div>
+    <p class="lg-set-note" id="lgLoanPasteCount" style="margin-top:10px"></p>
+    <div id="lgLoanParsedWrap"></div>
+    <div class="sheet-actions" style="margin-top:12px">
+      <button type="button" class="btn-primary" id="lgLoanPasteSave" disabled>대출로 추가</button>
+    </div>
+  </div>
+</div>
+
 <!-- 💰 출납부 설정 -->
 <div class="modal" id="lgSettingsModal" hidden>
   <div class="modal__backdrop" data-close="1"></div>
@@ -2186,8 +2277,8 @@
 <script src="media.js?v=20261118e5"></script>
 <script src="store-cloud.js?v=20261124n1"></script>
 <script src="store.js?v=20261124n1"></script>
-<script src="ledger-cloud.js?v=20261118e5"></script>
-<script src="ledger.js?v=20261124z1"></script>
+<script src="ledger-cloud.js?v=20261214loan1"></script>
+<script src="ledger.js?v=20261214loan1"></script>
 <script src="extra-cloud.js?v=20261118e5"></script>
 <script src="extra.js?v=20261119a4"></script>
 </body>

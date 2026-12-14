@@ -295,6 +295,33 @@
     return state.roomRef.set({ pinHash: pinHash(pin) }, { merge: true }).then(function () { return true; });
   }
 
+  /* 🏦 대출 현황 — 출납부 방 문서의 loans 필드에만 듭니다(공개 저장소·다른 사람에게는 보이지 않음).
+     보안 규칙은 방 문서의 일반 필드 쓰기를 허용하므로 규칙 변경이 필요 없습니다. */
+  function loansPayload(list) {
+    var arr = Array.isArray(list) ? list : [];
+    return arr.slice(0, 30).map(function (x) {
+      var d = x || {};
+      return {
+        id: String(d.id || '').slice(0, 32),
+        name: String(d.name || '').slice(0, 40),
+        balance: Math.min(Math.max(0, Math.round(Number(d.balance) || 0)), 999999999999),
+        monthly: Math.min(Math.max(0, Math.round(Number(d.monthly) || 0)), 999999999),
+        day: String(d.day || '').slice(0, 12),
+        memo: String(d.memo || '').slice(0, 80)
+      };
+    });
+  }
+
+  function saveLoans(list) {
+    if (!state.roomRef) return Promise.reject(new Error('not-connected'));
+    return state.roomRef.set({ loans: loansPayload(list) }, { merge: true }).then(function () { return true; });
+  }
+
+  function roomLoans() {
+    if (!state.room || !Array.isArray(state.room.loans)) return null;
+    return state.room.loans.slice();
+  }
+
   function storedPinHash() {
     return state.room ? String(state.room.pinHash || '') : '';
   }
@@ -321,6 +348,8 @@
     updateEntry: updateEntry,
     deleteEntry: deleteEntry,
     savePin: savePin,
+    saveLoans: saveLoans,
+    roomLoans: roomLoans,
     verifyPin: verifyPin,
     pinHash: pinHash,
     fetchPinHash: fetchPinHash,

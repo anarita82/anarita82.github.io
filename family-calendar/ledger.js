@@ -10,6 +10,7 @@
   var LS_AUTO = 'family-calendar.ledger.auto.v1';
   var LS_FINANCE = 'family-calendar.ledger.finance.v1';
   var LS_EXCL = 'family-calendar.ledger.exclude.v1';
+  var LS_LOANS = 'family-calendar.ledger.loans.v1';
   /* 기본 제외 키워드 — 사용자가 직접 넣는 목록입니다(기본은 비어 있음).
      '월드클래스(PC방) 매출 정산 입금'은 아래 WC_* 내장 규칙으로 **항상** 제외되므로
      이 목록에 넣지 않습니다. 목록에서 지우거나 꺼도 내장 규칙은 계속 동작합니다.
@@ -75,7 +76,13 @@
     pinBlockedUntil: 0,
     cloudStarted: false,
     toastTimer: null,
-    applying: false
+    applying: false,
+    /* 🏦 대출 현황 — 이 기기(비공개 방)에만 저장됩니다 */
+    loans: [],
+    loanOpen: true,
+    loanEdit: null,
+    loanParsed: [],
+    loansPushed: false
   };
 
   var el = {};
@@ -502,7 +509,7 @@
         if (S.active && S.unlocked) renderMain();
         if (S.owner) renderTab();
       },
-      onRoom: function () { /* PIN 해시는 필요할 때 직접 읽습니다 */ },
+      onRoom: function (room) { applyRoomLoans(room); },
       onStatus: function () { /* 상태는 화면 하단 안내로만 씁니다 */ }
     }).then(function () { return true; }).catch(function () { S.cloudStarted = false; return false; });
   }
@@ -541,6 +548,7 @@
 
     renderGrid(occ);
     renderPending();
+    renderLoans();
     if (S.day) renderDaySheet();
   }
 
@@ -1441,6 +1449,417 @@
     toast('이 기기에서 출납부를 숨겼어요');
   }
 
+  /* ---------------- 🏦 대출 현황 ---------------- */
+  /* 대출 한 건 = { id, name, balance(남은 잔액), monthly(매월 상환액), day(출금일 '10' 또는 '5·10'), memo }
+     개인 금융 정보라 소스에는 아무 값도 두지 않고, 이 기기의 비공개 출납부 방(Firestore)·localStorage에만 듭니다. */
+  function loanId() {
+    return 'ln' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function normalizeLoan(x) {
+    var d = x || {};
+    return {
+      id: String(d.id || '') || loanId(),
+      name: String(d.name || '').slice(0, 40).trim() || '대출',
+      balance: Math.max(0, Math.round(Number(d.balance) || 0)),
+      monthly: Math.max(0, Math.round(Number(d.monthly) || 0)),
+      day: normalizeDay(d.day),
+      memo: String(d.memo || '').slice(0, 80).trim()
+    };
+  }
+
+  function normalizeDay(v) {
+    var nums = String(v == null ? '' : v).match(/\d{1,2}/g) || [];
+    var out = [];
+    nums.forEach(function (n) {
+      var k = Number(n);
+      if (k >= 1 && k <= 31 && out.indexOf(String(k)) < 0) out.push(String(k));
+    });
+    return out.slice(0, 4).join('·');
+  }
+
+  function dayText(day) {
+    var nums = String(day || '').match(/\d{1,2}/g) || [];
+    if (!nums.length) return '출금일 미지정';
+    return '매월 ' + nums.join('·') + '일';
+  }
+
+  function loadLoansLocal() {
+    try {
+      var arr = JSON.parse(lsGet(LS_LOANS) || '[]');
+      if (!Array.isArray(arr)) return [];
+      return arr.map(normalizeLoan);
+    } catch (e) { return []; }
+  }
+
+  function saveLoansLocal() {
+    try { lsSet(LS_LOANS, JSON.stringify(S.loans || [])); } catch (e) { /* 무시 */ }
+  }
+
+  /* 저장 — 기기에 먼저 쓰고, 연결돼 있으면 비공개 방에도 올립니다. */
+  function persistLoans() {
+    saveLoansLocal();
+    renderLoans();
+    if (window.LedgerCloud && window.LedgerCloud.saveLoans) {
+      window.LedgerCloud.saveLoans(S.loans).catch(function () {
+        toast('이 기기에 저장했어요 · 다른 기기와는 연결되면 다시 맞춰요');
+      });
+    }
+  }
+
+  /* 방 문서에 저장된 대출 목록을 받아 옵니다. */
+  function applyRoomLoans(room) {
+    if (!room) return;
+    var remote = null;
+    try { remote = Array.isArray(room.loans) ? room.loans : null; } catch (e) { remote = null; }
+    if (remote) {
+      S.loans = remote.map(normalizeLoan);
+      saveLoansLocal();
+      if (S.active && S.unlocked) renderLoans();
+      return;
+    }
+    /* 방에는 아직 없음 — 이 기기에 있던 목록을 한 번만 올립니다. */
+    if (!S.loansPushed && S.loans.length && window.LedgerCloud && window.LedgerCloud.saveLoans) {
+      S.loansPushed = true;
+      window.LedgerCloud.saveLoans(S.loans).catch(function () { S.loansPushed = false; });
+    }
+  }
+
+  /* 다음 상환일 — 이번 달·다음 달 출금일 중 가장 가까운 건 */
+  function nextLoanDue() {
+    var today = todayISO();
+    var t = parseISO(today);
+    var best = null;
+    (S.loans || []).forEach(function (l) {
+      var days = String(l.day || '').match(/\d{1,2}/g) || [];
+      days.forEach(function (ds) {
+        var dn = Math.min(31, Math.max(1, Number(ds) || 0));
+        if (!dn) return;
+        [0, 1].forEach(function (plus) {
+          var dt = new Date(t.y, (t.m - 1) + plus, dn);
+          if (dt.getDate() !== dn) return;
+          var key = iso(dt.getFullYear(), dt.getMonth() + 1, dt.getDate());
+          if (key < today) return;
+          if (!best || key < best.date) best = { date: key, loan: l };
+        });
+      });
+    });
+    return best;
+  }
+
+  function renderLoans() {
+    if (!el.loanList) return;
+    var list = S.loans || [];
+    var sumB = 0, sumM = 0, noBal = 0;
+    list.forEach(function (l) {
+      sumB += Number(l.balance) || 0;
+      sumM += Number(l.monthly) || 0;
+      if (!Number(l.balance)) noBal++;
+    });
+
+    if (el.loanCount) el.loanCount.textContent = list.length + '건';
+    if (el.loanSumBalance) el.loanSumBalance.textContent = shortWon(sumB) + '원';
+    if (el.loanSumBalanceExact) el.loanSumBalanceExact.textContent = won(sumB) + '원';
+    if (el.loanSumMonthly) el.loanSumMonthly.textContent = shortWon(sumM) + '원';
+    if (el.loanSumMonthlyExact) el.loanSumMonthlyExact.textContent = won(sumM) + '원';
+
+    var due = nextLoanDue();
+    if (el.loanNext) {
+      if (due) {
+        var dd = parseISO(due.date);
+        el.loanNext.innerHTML = '<span class="lg-loan__nextk">다음 상환 · ' + dd.m + '/' + dd.d + '</span>' +
+          (due.loan.monthly ? '<b>' + won(due.loan.monthly) + '원</b>' : '') +
+          '<em>' + escapeHtml(due.loan.name) + '</em>';
+        el.loanNext.hidden = false;
+      } else {
+        el.loanNext.hidden = true;
+      }
+    }
+
+    var html = '';
+    list.forEach(function (l) {
+      html += '<li class="lg-loan__row" data-id="' + escapeHtml(l.id) + '">' +
+        '<div class="lg-loan__rowmain">' +
+          '<b>' + escapeHtml(l.name) + '</b>' +
+          '<span class="lg-loan__meta">' + escapeHtml(dayText(l.day)) +
+            (l.monthly ? ' · 월 ' + won(l.monthly) + '원' : '') + '</span>' +
+          (l.memo ? '<span class="lg-loan__memo">' + escapeHtml(l.memo) + '</span>' : '') +
+        '</div>' +
+        '<div class="lg-loan__rowamt">' +
+          (l.balance ? won(l.balance) + '<em>원</em>' : '<span class="lg-loan__na">잔액 미확인</span>') +
+        '</div>' +
+      '</li>';
+    });
+    el.loanList.innerHTML = html;
+
+    if (el.loanEmpty) el.loanEmpty.hidden = list.length > 0;
+    if (el.loanNote) {
+      el.loanNote.hidden = !(list.length && noBal);
+      if (list.length && noBal) el.loanNote.textContent = '잔액이 비어 있는 대출 ' + noBal + '건은 합계에서 빠져 있어요 · 목록을 눌러 채울 수 있어요';
+    }
+    if (el.loanCard) el.loanCard.classList.toggle('lg-loan--folded', !S.loanOpen);
+    if (el.loanFold) {
+      el.loanFold.textContent = S.loanOpen ? '접기' : '펼치기';
+      el.loanFold.setAttribute('aria-expanded', S.loanOpen ? 'true' : 'false');
+    }
+  }
+
+  function openLoanForm(loan) {
+    S.loanEdit = loan ? normalizeLoan(loan) : null;
+    if (el.loanTitle) el.loanTitle.textContent = S.loanEdit ? '🏦 대출 수정' : '🏦 대출 추가';
+    if (el.loanName) el.loanName.value = S.loanEdit ? S.loanEdit.name : '';
+    if (el.loanBalance) el.loanBalance.value = S.loanEdit && S.loanEdit.balance ? won(S.loanEdit.balance) : '';
+    if (el.loanMonthly) el.loanMonthly.value = S.loanEdit && S.loanEdit.monthly ? won(S.loanEdit.monthly) : '';
+    if (el.loanDay) el.loanDay.value = S.loanEdit ? (S.loanEdit.day || '') : '';
+    if (el.loanMemo) el.loanMemo.value = S.loanEdit ? (S.loanEdit.memo || '') : '';
+    if (el.loanDelete) el.loanDelete.hidden = !S.loanEdit;
+    if (el.loanError) el.loanError.hidden = true;
+    if (el.loanModal) el.loanModal.hidden = false;
+    setTimeout(function () { try { if (el.loanName && !S.loanEdit) el.loanName.focus(); } catch (e) { /* 무시 */ } }, 90);
+  }
+
+  function showLoanError(msg) {
+    if (!el.loanError) return;
+    el.loanError.textContent = msg;
+    el.loanError.hidden = false;
+  }
+
+  function saveLoan() {
+    var name = el.loanName ? String(el.loanName.value || '').trim().slice(0, 40) : '';
+    if (!name) { showLoanError('대출명을 넣어 주세요.'); return; }
+    var balance = Number(digits(el.loanBalance && el.loanBalance.value)) || 0;
+    var monthly = Number(digits(el.loanMonthly && el.loanMonthly.value)) || 0;
+    if (!balance && !monthly) { showLoanError('남은 잔액이나 매월 상환액 중 하나는 넣어 주세요.'); return; }
+    var day = normalizeDay(el.loanDay && el.loanDay.value);
+    var memo = el.loanMemo ? String(el.loanMemo.value || '').trim().slice(0, 80) : '';
+
+    if (S.loanEdit) {
+      S.loans = S.loans.map(function (l) {
+        if (l.id !== S.loanEdit.id) return l;
+        return { id: l.id, name: name, balance: balance, monthly: monthly, day: day, memo: memo };
+      });
+    } else {
+      S.loans = S.loans.concat([{ id: loanId(), name: name, balance: balance, monthly: monthly, day: day, memo: memo }]);
+    }
+    S.loanEdit = null;
+    if (el.loanModal) el.loanModal.hidden = true;
+    persistLoans();
+    toast('대출 현황을 저장했어요');
+  }
+
+  function deleteLoan() {
+    if (!S.loanEdit) return;
+    if (!window.confirm('이 대출을 목록에서 지울까요?\n잔액·상환 기록도 함께 사라져요.')) return;
+    S.loans = S.loans.filter(function (l) { return l.id !== S.loanEdit.id; });
+    S.loanEdit = null;
+    if (el.loanModal) el.loanModal.hidden = true;
+    persistLoans();
+    toast('대출을 지웠어요');
+  }
+
+  /* ----- 은행 안내 문자·한 줄 붙여넣기 → 대출 목록 ----- */
+  function parseMoneyText(s) {
+    var t = String(s == null ? '' : s).replace(/,/g, '');
+    var total = 0, hit = false, m;
+    var re = /(\d+(?:\.\d+)?)\s*(억|만|천)?/g;
+    while ((m = re.exec(t))) {
+      var v = Number(m[1]);
+      if (!isFinite(v)) continue;
+      if (m[2] === '억') v *= 100000000;
+      else if (m[2] === '만') v *= 10000;
+      else if (m[2] === '천') v *= 1000;
+      total += v;
+      hit = true;
+    }
+    return hit ? Math.round(total) : 0;
+  }
+
+  function dayFromDateValue(v) {
+    var s = String(v == null ? '' : v);
+    var d = /(\d{4})\s*[년.\-\/]\s*(\d{1,2})\s*[월.\-\/]\s*(\d{1,2})\s*일?/.exec(s);
+    if (d) return String(Number(d[3]));
+    var m = /(\d{1,2})\s*일/.exec(s);
+    if (m) return normalizeDay(m[1]);
+    return normalizeDay(s);
+  }
+
+  function moneyUnit(u) {
+    return u === '억' ? 100000000 : u === '만' ? 10000 : u === '천' ? 1000 : 1;
+  }
+
+  function amountRe() {
+    return /(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*(억|만|천)?\s*원?/g;
+  }
+
+  /* ▶ 대출잔액 : 40,000,000원 같은 은행 안내 문자 한 통 */
+  function loanFromSms(text) {
+    var f = {};
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      var m = /(?:▶\s*)?([^:：▶]{1,24})\s*[:：]\s*(.+)$/.exec(String(line).trim());
+      if (!m) return;
+      var k = m[1].replace(/\s+/g, '');
+      var v = m[2].trim();
+      if (/대출상품|상품명|대출명|상품/.test(k)) f.name = f.name || v;
+      else if (/^대출금액$/.test(k) && !f.amount) f.amount = parseMoneyText(v);
+      else if (/대출잔액|^잔액$|잔여액/.test(k)) f.balance = parseMoneyText(v);
+      else if (/예정금액|납입예정|상환예정|원리금|이자/.test(k)) f.monthly = parseMoneyText(v);
+      else if (/예정일자|상환일|출금일|납입일/.test(k)) f.day = dayFromDateValue(v);
+      else if (/금리/.test(k)) f.rate = v;
+    });
+    if (!f.name && !f.balance && !f.monthly) return null;
+    var memo = [];
+    if (f.rate) memo.push('금리 ' + f.rate);
+    if (f.amount && !f.balance) memo.push('대출금액 ' + won(f.amount) + '원');
+    return normalizeLoan({
+      name: f.name || '대출',
+      balance: f.balance || f.amount || 0,
+      monthly: f.monthly || 0,
+      day: f.day || '',
+      memo: memo.join(' · ')
+    });
+  }
+
+  /* 한 줄: "대출명 / 잔액 / 월납입 / 출금일" (순서가 바뀌어도 라벨이 있으면 읽습니다) */
+  function loanFromLine(line) {
+    var t = String(line == null ? '' : line).trim();
+    if (!t) return null;
+    if (/^(※|＊|\*|•|■|□|#)/.test(t)) return null;
+
+    /* '1억3,054만'처럼 억·만이 붙은 금액을 하나의 숫자로 펀친다 */
+    t = t.replace(/(\d+)\s*억\s*(\d[\d,]*(?:\.\d+)?)\s*(만|천)?/g, function (_all, a, b, u) {
+      var v = Number(a) * 100000000 + Number(String(b).replace(/,/g, '')) * moneyUnit(u || '만');
+      return ' ' + Math.round(v) + '원 ';
+    });
+
+    var day = '';
+    var dl = t.match(/(\d{1,2}(?:\s*[·ㆍ]\s*\d{1,2})+)\s*일/);
+    if (dl) { day = dl[1]; t = t.replace(dl[0], ' '); }
+    else {
+      var dm = t.match(/(\d{1,2})\s*일(?:자)?/);
+      if (dm) { day = dm[1]; t = t.replace(dm[0], ' '); }
+    }
+    day = normalizeDay(day);
+
+    function takeLabel(re) {
+      var m = re.exec(t);
+      if (!m) return 0;
+      var v = parseMoneyText(m[1]);
+      t = t.replace(m[0], ' ');
+      return v;
+    }
+    var balance = takeLabel(/(?:잔액|잔여액|남은\s*잔액|남은\s*금액)\s*[:：=]?\s*([\d,\.]+\s*(?:억|만|천)?\s*원?)/);
+    var monthly = takeLabel(/(?:월\s*(?:납입|상환|불입)|월납입|월상환|원리금|상환액|납입액|이자)\s*[:：=]?\s*([\d,\.]+\s*(?:억|만|천)?\s*원?)/);
+
+    /* 남은 숫자 = 금액(1000원 이상만) */
+    var nums = [];
+    var re2 = amountRe(), m2;
+    while ((m2 = re2.exec(t))) {
+      var v = Number(String(m2[1]).replace(/,/g, '')) * moneyUnit(m2[2]);
+      if (v >= 1000) nums.push(Math.round(v));
+    }
+    if (!balance && !monthly) {
+      if (nums.length >= 2) { balance = nums[0]; monthly = nums[1]; }
+      else if (nums.length === 1) { balance = nums[0]; }
+    } else if (!monthly && nums.length) { monthly = nums[0]; }
+    else if (!balance && nums.length) { balance = nums[0]; }
+
+    var cleanT = t.replace(amountRe(), ' ')
+      .replace(/(잔액|월납입|월상환|원리금|상환액|납입액|출금일|상환일)/g, ' ')
+      .replace(/[\/|,;:·•=\u2013\u2014]/g, ' ')
+      .replace(/(^|\s)(월|원|잔액|상환|납입|이자|매월)(?=\s|$)/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    var name = cleanT.replace(/^[-–—]+|-+$/g, '').trim();
+    if (!name && !balance && !monthly) return null;
+    return normalizeLoan({ name: name || '대출', balance: balance, monthly: monthly, day: day, memo: '' });
+  }
+
+  function parseLoanText(text) {
+    var raw = String(text || '');
+    if (!raw.trim()) return [];
+    if (/▶/.test(raw) || /대출잔액\s*[:：]/.test(raw)) {
+      var one = loanFromSms(raw);
+      if (one) return [one];
+    }
+    var out = [];
+    raw.split(/\r?\n/).forEach(function (line) {
+      var loan = loanFromLine(line);
+      if (loan) out.push(loan);
+    });
+    if (!out.length) {
+      var merged = loanFromLine(raw.replace(/\s*\n\s*/g, ' '));
+      if (merged) out.push(merged);
+    }
+    return out;
+  }
+
+  function openLoanPaste() {
+    S.loanParsed = [];
+    if (el.loanPasteArea) el.loanPasteArea.value = '';
+    if (el.loanParsedWrap) el.loanParsedWrap.innerHTML = '';
+    if (el.loanPasteCount) el.loanPasteCount.textContent = '';
+    if (el.loanPasteSave) el.loanPasteSave.disabled = true;
+    if (el.loanPasteModal) el.loanPasteModal.hidden = false;
+  }
+
+  function runLoanParse() {
+    S.loanParsed = parseLoanText(el.loanPasteArea ? el.loanPasteArea.value : '');
+    renderLoanParsed();
+  }
+
+  function renderLoanParsed() {
+    if (!el.loanParsedWrap) return;
+    var list = S.loanParsed || [];
+    if (el.loanPasteCount) {
+      el.loanPasteCount.textContent = list.length
+        ? '대출 ' + list.length + '건을 찾았어요 — 확인하고 아래 버튼을 눌러 주세요'
+        : '아직 대출을 찾지 못했어요 · 대출명과 금액을 한 줄로 넣어 주세요';
+    }
+    if (el.loanPasteSave) el.loanPasteSave.disabled = !list.length;
+    el.loanParsedWrap.innerHTML = list.map(function (l, i) {
+      return '<div class="lg-loan__prev" data-i="' + i + '">' +
+        '<div class="lg-loan__prevmain">' +
+          '<b>' + escapeHtml(l.name) + '</b>' +
+          '<span>잔액 ' + (l.balance ? won(l.balance) + '원' : '-') + ' · 월 ' + (l.monthly ? won(l.monthly) + '원' : '-') +
+          ' · ' + escapeHtml(dayText(l.day)) + '</span>' +
+        '</div>' +
+        '<button type="button" class="lg-excl__del" data-del="' + i + '" aria-label="이 대출 빼기">✕</button>' +
+      '</div>';
+    }).join('');
+  }
+
+  function applyParsedLoans() {
+    var list = S.loanParsed || [];
+    if (!list.length) return;
+    var added = 0, updated = 0;
+    function key(name) { return String(name || '').toLowerCase().replace(/[\s()\[\]{}·.,_-]/g, ''); }
+    list.forEach(function (p) {
+      var k = key(p.name);
+      var hit = null;
+      S.loans.forEach(function (l) {
+        if (hit) return;
+        var lk = key(l.name);
+        if (lk === k) { hit = l; return; }
+        /* '소상공인 혁신성장촉진자금' ↔ '혁신성장촉진자금'처럼 한쪽 이름이 다른 쪽에 들어 있으면 같은 대출로 봅니다 */
+        if (k.length >= 4 && lk.length >= 4 && (lk.indexOf(k) >= 0 || k.indexOf(lk) >= 0)) hit = l;
+      });
+      if (hit) {
+        if (p.balance) hit.balance = p.balance;
+        if (p.monthly) hit.monthly = p.monthly;
+        if (p.day) hit.day = p.day;
+        if (p.memo) hit.memo = p.memo;
+        updated++;
+      } else {
+        S.loans = S.loans.concat([{ id: loanId(), name: p.name, balance: p.balance, monthly: p.monthly, day: p.day, memo: p.memo }]);
+        added++;
+      }
+    });
+    S.loanParsed = [];
+    if (el.loanPasteModal) el.loanPasteModal.hidden = true;
+    persistLoans();
+    toast('대출 ' + (added + updated) + '건을 저장했어요' + (added && updated ? ' (새로 ' + added + ' · 고침 ' + updated + ')' : ''));
+  }
+
   /* ---------------- 이벤트 연결 ---------------- */
   function bind() {
     el.view = $('ledgerView');
@@ -1477,6 +1896,34 @@
     el.sumIn = $('lgSumIn');
     el.sumOut = $('lgSumOut');
     el.sumNet = $('lgSumNet');
+
+    /* 🏦 대출 현황 */
+    el.loanCard = $('lgLoanCard');
+    el.loanList = $('lgLoanList');
+    el.loanCount = $('lgLoanCount');
+    el.loanEmpty = $('lgLoanEmpty');
+    el.loanNote = $('lgLoanNote');
+    el.loanNext = $('lgLoanNext');
+    el.loanFold = $('lgLoanFold');
+    el.loanSumBalance = $('lgLoanSumBalance');
+    el.loanSumBalanceExact = $('lgLoanSumBalanceExact');
+    el.loanSumMonthly = $('lgLoanSumMonthly');
+    el.loanSumMonthlyExact = $('lgLoanSumMonthlyExact');
+    el.loanModal = $('lgLoanModal');
+    el.loanTitle = $('lgLoanTitle');
+    el.loanName = $('lgLoanName');
+    el.loanBalance = $('lgLoanBalance');
+    el.loanMonthly = $('lgLoanMonthly');
+    el.loanDay = $('lgLoanDay');
+    el.loanMemo = $('lgLoanMemo');
+    el.loanError = $('lgLoanError');
+    el.loanSave = $('lgLoanSave');
+    el.loanDelete = $('lgLoanDelete');
+    el.loanPasteModal = $('lgLoanPasteModal');
+    el.loanPasteArea = $('lgLoanPasteArea');
+    el.loanParsedWrap = $('lgLoanParsedWrap');
+    el.loanPasteCount = $('lgLoanPasteCount');
+    el.loanPasteSave = $('lgLoanPasteSave');
 
     var tabLedger = $('tabLedger');
     if (tabLedger) tabLedger.addEventListener('click', function () { enterLedger(); });
@@ -1539,6 +1986,73 @@
     }
 
     var pasteBtn = $('lgPasteBtn'); if (pasteBtn) pasteBtn.addEventListener('click', openPaste);
+
+    /* 🏦 대출 현황 */
+    if (el.loanFold) el.loanFold.addEventListener('click', function () {
+      S.loanOpen = !S.loanOpen;
+      renderLoans();
+    });
+    var loanAddBtn = $('lgLoanAdd');
+    if (loanAddBtn) loanAddBtn.addEventListener('click', function () { openLoanForm(null); });
+    var loanPasteBtn = $('lgLoanPaste');
+    if (loanPasteBtn) loanPasteBtn.addEventListener('click', openLoanPaste);
+    if (el.loanList) {
+      el.loanList.addEventListener('click', function (ev) {
+        var row = ev.target.closest('.lg-loan__row');
+        if (!row) return;
+        var id = row.getAttribute('data-id');
+        var hit = null;
+        (S.loans || []).forEach(function (l) { if (l.id === id) hit = l; });
+        if (hit) openLoanForm(hit);
+      });
+    }
+    if (el.loanSave) el.loanSave.addEventListener('click', saveLoan);
+    if (el.loanDelete) el.loanDelete.addEventListener('click', deleteLoan);
+    var loanClose = $('lgLoanClose');
+    if (loanClose) loanClose.addEventListener('click', function () { el.loanModal.hidden = true; S.loanEdit = null; });
+    if (el.loanModal) {
+      var lb = el.loanModal.querySelector('[data-close]');
+      if (lb) lb.addEventListener('click', function () { el.loanModal.hidden = true; S.loanEdit = null; });
+    }
+    ['lgLoanBalance', 'lgLoanMonthly'].forEach(function (id) {
+      var inp = $(id);
+      if (!inp) return;
+      inp.addEventListener('input', function () {
+        var raw = digits(inp.value);
+        inp.value = raw ? won(Number(raw)) : '';
+      });
+    });
+    var loanPasteClose = $('lgLoanPasteClose');
+    if (loanPasteClose) loanPasteClose.addEventListener('click', function () { el.loanPasteModal.hidden = true; });
+    if (el.loanPasteModal) {
+      var lpb = el.loanPasteModal.querySelector('[data-close]');
+      if (lpb) lpb.addEventListener('click', function () { el.loanPasteModal.hidden = true; });
+    }
+    var loanParseBtn = $('lgLoanParseBtn');
+    if (loanParseBtn) loanParseBtn.addEventListener('click', runLoanParse);
+    if (el.loanPasteArea) {
+      el.loanPasteArea.addEventListener('input', function () {
+        if (S.loanParsed.length) { S.loanParsed = []; renderLoanParsed(); }
+      });
+    }
+    var loanSampleBtn = $('lgLoanPasteSample');
+    if (loanSampleBtn) loanSampleBtn.addEventListener('click', function () {
+      if (el.loanPasteArea) {
+        el.loanPasteArea.value = '예시은행 주택담보대출 / 120,000,000 / 620,000 / 10일\n' +
+          '예시저축은행 신용대출, 12,000,000, 350,000, 25일';
+      }
+      runLoanParse();
+    });
+    if (el.loanParsedWrap) {
+      el.loanParsedWrap.addEventListener('click', function (ev) {
+        var del = ev.target.closest('[data-del]');
+        if (!del) return;
+        var i = Number(del.getAttribute('data-del'));
+        S.loanParsed.splice(i, 1);
+        renderLoanParsed();
+      });
+    }
+    if (el.loanPasteSave) el.loanPasteSave.addEventListener('click', applyParsedLoans);
     var kakaoBtn = $('lgKakaoBtn'); if (kakaoBtn) kakaoBtn.addEventListener('click', function () { copyText(buildKakao(), '이번 달 요약을 복사했어요\n카톡에 붙여넣으세요'); });
     var settingsBtn = $('lgSettingsBtn'); if (settingsBtn) settingsBtn.addEventListener('click', openSettings);
     var notifyBtn = $('lgNotifySetupBtn');
@@ -1856,7 +2370,7 @@
   }
 
   function closeModals() {
-    ['lgEntryModal', 'lgPasteModal', 'lgSettingsModal', 'lgDayModal', 'lgGrantModal'].forEach(function (id) {
+    ['lgEntryModal', 'lgPasteModal', 'lgSettingsModal', 'lgDayModal', 'lgGrantModal', 'lgLoanModal', 'lgLoanPasteModal'].forEach(function (id) {
       var m = $(id);
       if (m) m.hidden = true;
     });
@@ -1891,6 +2405,7 @@
     S.autoImmediate = lsGet(LS_AUTO) === '1';
     S.financeOnly = lsGet(LS_FINANCE) !== '0';
     S.excludes = loadExcludes();
+    S.loans = loadLoansLocal();
     var now = new Date();
     S.y = now.getFullYear();
     S.m = now.getMonth();
@@ -1914,6 +2429,8 @@
     hiddenCount: function () { return hiddenEntries().length; },
     isWorldClass: isWorldClass,
     parse: parseMessages,
+    parseLoans: parseLoanText,
+    loans: function () { return (S.loans || []).slice(); },
     summary: buildKakao,
     csv: csvText,
     excludes: function () { return (S.excludes || []).slice(); }

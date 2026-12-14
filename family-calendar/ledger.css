@@ -389,3 +389,124 @@ body.ledger-mode #appBarNote { display: none !important; }
 }
 .lg-excl__empty { font-size: 11.5px; color: var(--ink-faint); padding: 2px 0; }
 
+
+/* ---------- 🏦 대출 현황 (출납부 맨 위) ---------- */
+.lg-loan {
+  margin-bottom: 12px;
+  padding: 0 0 12px;
+  overflow: hidden;
+  color: #e8eefb;
+  background: linear-gradient(150deg, #0f172a 0%, #1b2537 58%, #26344a 100%);
+  border: 1px solid rgba(148, 163, 184, .2);
+  box-shadow: 0 12px 28px -20px rgba(15, 23, 42, .9);
+}
+.lg-loan__head { display: flex; align-items: center; gap: 6px; padding: 13px 14px 0; }
+.lg-loan__head h2 { margin: 0; font-size: 14px; font-weight: 800; letter-spacing: -.3px; color: #fff; }
+.lg-loan__n {
+  font-size: 10px; font-weight: 900; color: #fcd34d;
+  background: rgba(245, 158, 11, .16); border: 1px solid rgba(245, 158, 11, .28);
+  padding: 1px 7px; border-radius: 999px; white-space: nowrap;
+}
+.lg-loan__fold {
+  margin-left: auto; border: 0; cursor: pointer;
+  background: rgba(255, 255, 255, .08); color: #cbd5e1;
+  font-size: 11px; font-weight: 800; padding: 5px 10px; border-radius: 9px;
+}
+.lg-loan__fold:active { background: rgba(255, 255, 255, .16); }
+
+.lg-loan__sum { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 10px 14px 0; }
+.lg-loan__box {
+  min-width: 0; padding: 9px 10px; border-radius: 13px;
+  background: rgba(255, 255, 255, .07); border: 1px solid rgba(148, 163, 184, .18);
+}
+.lg-loan__box span { display: block; font-size: 10px; font-weight: 800; color: #94a3b8; letter-spacing: -.2px; }
+.lg-loan__box strong {
+  display: block; margin-top: 3px; font-size: 16px; font-weight: 900; letter-spacing: -.7px;
+  color: #fff; font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lg-loan__box em {
+  display: block; margin-top: 1px; font-style: normal; font-size: 10px; font-weight: 700;
+  color: #93a4bd; font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.lg-loan__next {
+  margin: 9px 14px 0; padding: 7px 10px; border-radius: 11px;
+  font-size: 11.5px; font-weight: 800; color: #fde68a;
+  background: rgba(245, 158, 11, .13); border: 1px solid rgba(245, 158, 11, .24);
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px;
+}
+.lg-loan__next b { color: #fff; font-variant-numeric: tabular-nums; }
+.lg-loan__next em {
+  flex: 1 1 100%; font-style: normal; font-size: 10.5px; font-weight: 700; color: #cbd5e1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lg-loan__list { list-style: none; margin: 9px 14px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lg-loan__row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 11px; border-radius: 13px; cursor: pointer;
+  background: rgba(255, 255, 255, .06); border: 1px solid rgba(148, 163, 184, .16);
+}
+.lg-loan__row:active { background: rgba(255, 255, 255, .12); }
+.lg-loan__rowmain { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.lg-loan__rowmain b {
+  font-size: 12.5px; font-weight: 800; color: #f1f5f9; letter-spacing: -.2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lg-loan__meta {
+  font-size: 10.5px; font-weight: 700; color: #a8b7cd; font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lg-loan__memo {
+  font-size: 10px; font-weight: 600; color: #7f90a8;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lg-loan__rowamt {
+  flex: 0 0 auto; text-align: right; font-size: 13px; font-weight: 900; letter-spacing: -.5px;
+  color: #fff; font-variant-numeric: tabular-nums;
+}
+.lg-loan__rowamt em { font-style: normal; font-size: 10px; font-weight: 800; color: #a8b7cd; margin-left: 1px; }
+.lg-loan__na { font-size: 10px; font-weight: 800; color: #7f90a8; }
+
+.lg-loan__empty { margin: 10px 14px 0; font-size: 11.5px; line-height: 1.6; color: #9fb0c8; }
+.lg-loan__empty b { color: #fcd34d; }
+.lg-loan__note { margin: 7px 14px 0; font-size: 10.5px; font-weight: 700; color: #93a4bd; }
+
+.lg-loan__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 14px 0; }
+.lg-loan__btn {
+  padding: 8px 4px; border-radius: 11px; cursor: pointer;
+  border: 1px solid rgba(148, 163, 184, .26); background: rgba(255, 255, 255, .08);
+  color: #dbe6f6; font-size: 11.5px; font-weight: 800;
+}
+.lg-loan__btn:active { background: rgba(255, 255, 255, .16); }
+
+/* 접었을 때 — 제목 줄만 남깁니다 */
+.lg-loan--folded .lg-loan__sum,
+.lg-loan--folded .lg-loan__next,
+.lg-loan--folded .lg-loan__list,
+.lg-loan--folded .lg-loan__empty,
+.lg-loan--folded .lg-loan__note,
+.lg-loan--folded .lg-loan__actions { display: none; }
+
+/* 붙여넣기 미리보기 — 흰 시트 안에서 보이므로 밝은 톤 */
+.lg-loan__prev {
+  display: flex; align-items: center; gap: 8px;
+  margin: 8px 0 0; padding: 9px 10px; border-radius: 12px;
+  border: 1px solid #e8edf3; background: #f8fafc; color: var(--ink-soft);
+}
+.lg-loan__prevmain { flex: 1 1 auto; min-width: 0; }
+.lg-loan__prev b {
+  display: block; font-size: 12.5px; font-weight: 800; color: var(--ink);
+  font-variant-numeric: tabular-nums; letter-spacing: -.2px;
+}
+.lg-loan__prev span {
+  display: block; margin-top: 1px; font-size: 10.5px; font-weight: 700; color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.lg-loan__prev .lg-excl__del { flex: 0 0 auto; font-size: 14px; }
+
+@media (max-width: 360px) {
+  .lg-loan__box strong { font-size: 14.5px; }
+  .lg-loan__rowamt { font-size: 12px; }
+}
