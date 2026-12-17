@@ -496,33 +496,29 @@
         }
       }
 
-      /* ───────────── Firestore 실시간 동기화 (family-calendar-woo) ─────────────
-         · ai-room.html 과 같은 Firebase 프로젝트·같은 보안 규칙(autoJoin #6)을 그대로 씁니다.
-         · rooms/{sha256("ai-workroom:ai-kakao-room")}/events 에 kind:"chat" 문서로 저장.
-         · 4초 폴링 + 전송 즉시 갱신. 실패한 메시지는 이 기기에 큐로 쌓아 두었다가 다시 보냅니다.
-      ─────────────────────────────────────────────────────────────────────── */
-      const FB = {
-        apiKey: "AIzaSyCutf-64Bl3sXtm-xZtr5vRZUqwpkNI6NY",
-        project: "family-calendar-woo",
-        salt: "ai-workroom:",
-        roomCode: "ai-kakao-room",
-        // sha256("ai-workroom:ai-kakao-room") — crypto.subtle 을 못 쓰는 환경용 상수
-        roomIdFallback: "5c2ba64e5b8b799ace551452e6a339fba8523cb2f37bb87bac1d321de89abf4b"
+      /* ───────────── Supabase 동기화 (gtauxwbyuzmpbudsnozn) ─────────────
+         · 기존 Firebase(family-calendar-woo)가 하루 무료 읽기 5만 건 한도에 막혀(HTTP 429)
+           서울마우스에서 쓰는 기존 Supabase 무료 프로젝트로 옮겼습니다.
+         · 표: public.ai_kakao_messages — room(general·review), tab, author, sender,
+           text, time_label, client_id, client_at(ms), created_at
+         · 8초마다 최근 800건을 다시 읽어 맞추고, 전송하면 곧바로 한 번 더 읽어 반영합니다.
+         · 실패한 메시지는 이 기기에 큐로 쌓아 두었다가 다시 보냅니다.
+      ───────────────────────────────────────────────────────────────────── */
+      const SB = {
+        url: "https://gtauxwbyuzmpbudsnozn.supabase.co",
+        key: "sb_publishable_FE0Ea_0FfmYY-_sEtz85TA_fXPHyguY",
+        table: "ai_kakao_messages",
+        pollMs: 8000,
+        fetchLimit: 800
       };
-      const AUTH_KEY = "ai_kakao_room_auth_v1";
-      const PENDING_KEY = "ai_kakao_room_queue_v1";
-      const MIGRATE_KEY = "ai_kakao_room_migrate_v1";
+      const PENDING_KEY = "ai_kakao_room_queue_v2";
       const ROOM_NAME_BY_KEY = { general: "전체 톡방", review: "장비 리뷰" };
-      const ROOM_KEY_BY_NAME = { "전체 톡방": "general", "장비 리뷰": "review" };
       const AGENT_KEY_BY_NAME = {
-        "나": "me", "나(사장님)": "me", "제미나이": "gemini", "피클": "pickle", "챗GPT": "chatgpt", "뮤즈": "muse", "버드": "bird", "네이버 버드": "bird"
+        "나": "me", "나(사장님)": "me", "제미나이": "gemini", "피클": "pickle",
+        "챗GPT": "chatgpt", "뮤즈": "muse", "버드": "bird", "네이버 버드": "bird"
       };
 
       const Sync = {
-        roomId: "",
-        uid: "",
-        idToken: "",
-        tokenExp: 0,
         docs: [],
         pending: [],
         ready: false,
@@ -537,14 +533,12 @@
       function lsGet(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
       function lsSet(key, val) { try { localStorage.setItem(key, val); } catch (e) {} }
 
-      async function sha256Hex(text) {
-        if (window.crypto && window.crypto.subtle && window.isSecureContext) {
-          try {
-            const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-            return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
-          } catch (e) { /* 상수로 대체 */ }
-        }
-        return FB.roomIdFallback;
+      function sbHeaders(extra) {
+        return Object.assign({
+          apikey: SB.key,
+          "Authorization": "Bearer " + SB.key,
+          "Accept": "application/json"
+        }, extra || {});
       }
 
       async function httpJson(url, opts) {
@@ -553,107 +547,10 @@
         const text = await res.text();
         let data = null;
         if (text) { try { data = JSON.parse(text); } catch (e) { data = null; } }
-        return { ok: res.ok, status: res.status, data: data || {} };
+        return { ok: res.ok, status: res.status, data: data === null ? {} : data };
       }
 
-      function fsBase() {
-        return "https://firestore.googleapis.com/v1/projects/" + FB.project + "/databases/(default)/documents";
-      }
-      function fsDocPath() {
-        return "projects/" + FB.project + "/databases/(default)/documents/rooms/" + Sync.roomId;
-      }
-      function fsHeaders() {
-        return { "Authorization": "Bearer " + Sync.idToken, "Content-Type": "application/json" };
-      }
-
-      function loadAuth() { try { return JSON.parse(lsGet(AUTH_KEY) || "null") || {}; } catch (e) { return {}; } }
-      function saveAuth(data) { lsSet(AUTH_KEY, JSON.stringify(data)); }
-
-      async function ensureAuth(force) {
-        const saved = loadAuth();
-        if (!force && saved.idToken && saved.uid && saved.exp && saved.exp - 120000 > Date.now()) {
-          Sync.uid = saved.uid;
-          Sync.idToken = saved.idToken;
-          Sync.tokenExp = saved.exp;
-          return;
-        }
-        if (saved.refreshToken) {
-          const r = await httpJson("https://securetoken.googleapis.com/v1/token?key=" + FB.apiKey, {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(saved.refreshToken)
-          });
-          if (r.ok && r.data.id_token) {
-            Sync.uid = r.data.user_id || saved.uid;
-            Sync.idToken = r.data.id_token;
-            Sync.tokenExp = Date.now() + Number(r.data.expires_in || 3600) * 1000;
-            saveAuth({ uid: Sync.uid, idToken: Sync.idToken, refreshToken: r.data.refresh_token || saved.refreshToken, exp: Sync.tokenExp });
-            return;
-          }
-        }
-        const r = await httpJson("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + FB.apiKey, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ returnSecureToken: true })
-        });
-        if (!r.ok || !r.data.idToken) throw new Error("기기 인증 실패 (" + r.status + ")");
-        Sync.uid = r.data.localId;
-        Sync.idToken = r.data.idToken;
-        Sync.tokenExp = Date.now() + Number(r.data.expiresIn || 3600) * 1000;
-        saveAuth({ uid: Sync.uid, idToken: Sync.idToken, refreshToken: r.data.refreshToken, exp: Sync.tokenExp });
-      }
-
-      async function ensureRoom() {
-        const url = fsBase() + "/rooms/" + Sync.roomId;
-        const r = await httpJson(url, { headers: fsHeaders() });
-        if (r.status === 401) { await ensureAuth(true); return ensureRoom(); }
-        if (r.ok) return;
-        if (r.status === 404) {
-          const body = {
-            fields: {
-              schema: { integerValue: "1" },
-              kind: { stringValue: "ai-workroom" },
-              name: { stringValue: "AI 카톡방" },
-              code: { stringValue: FB.roomCode },
-              createdAt: { timestampValue: new Date().toISOString() },
-              allowedUids: { arrayValue: { values: [{ stringValue: Sync.uid }] } },
-              adminUids: { arrayValue: { values: [{ stringValue: Sync.uid }] } },
-              autoJoin: { booleanValue: true }
-            }
-          };
-          const c = await httpJson(fsBase() + "/rooms?documentId=" + Sync.roomId, {
-            method: "POST", headers: fsHeaders(), body: JSON.stringify(body)
-          });
-          if (c.ok) return;
-        }
-        // 방은 있는데 내 기기가 승인 목록에 없음 → autoJoin (보안 규칙 #6)
-        const commit = await httpJson(fsBase() + ":commit", {
-          method: "POST",
-          headers: fsHeaders(),
-          body: JSON.stringify({
-            writes: [{
-              transform: {
-                document: fsDocPath(),
-                fieldTransforms: [{
-                  fieldPath: "allowedUids",
-                  appendMissingElements: { values: [{ stringValue: Sync.uid }] }
-                }]
-              }
-            }]
-          })
-        });
-        if (!commit.ok) throw new Error("방 입장 실패 (" + commit.status + ")");
-      }
-
-      function fsField(v) {
-        if (!v || typeof v !== "object") return null;
-        if ("stringValue" in v) return v.stringValue;
-        if ("integerValue" in v) return Number(v.integerValue);
-        if ("doubleValue" in v) return Number(v.doubleValue);
-        if ("booleanValue" in v) return !!v.booleanValue;
-        if ("timestampValue" in v) return v.timestampValue;
-        return null;
-      }
+      function sbUrl(path) { return SB.url + "/rest/v1/" + path; }
 
       function timeFromMs(ms) {
         if (!ms) return "";
@@ -664,79 +561,68 @@
         return ampm + " " + h12 + ":" + String(d.getMinutes()).padStart(2, "0");
       }
 
-      function docToMsg(doc) {
-        const f = doc.fields || {};
-        const kind = fsField(f.kind);
-        if (kind && kind !== "chat") return null;
-        const text = fsField(f.text) || "";
-        if (!text) return null;
-        const authorName = fsField(f.author) || "";
-        let sender = fsField(f.sender) || AGENT_KEY_BY_NAME[authorName] || "me";
+      function rowToMsg(row) {
+        const ms = Number(row.client_at) || (row.created_at ? Date.parse(row.created_at) : 0) || Date.now();
+        let sender = row.sender || AGENT_KEY_BY_NAME[row.author] || "me";
         if (!AGENTS[sender]) sender = "me";
-        const roomName = fsField(f.tab) || "전체 톡방";
-        const roomKey = fsField(f.room) || ROOM_KEY_BY_NAME[roomName] || "general";
-        const created = fsField(f.createdAt);
-        const clientAt = fsField(f.clientAt);
-        const ms = Number(clientAt) || (created ? Date.parse(created) : 0) || Date.now();
+        const roomKey = row.room === "review" ? "review" : "general";
         return {
-          id: (doc.name || "").split("/").pop(),
+          id: row.id,
           sender: sender,
-          time: fsField(f.time) || timeFromMs(ms),
-          text: text,
+          time: row.time_label || timeFromMs(ms),
+          text: row.text || "",
           roomKey: roomKey,
           ms: ms,
-          clientId: fsField(f.clientId) || ""
+          clientId: row.client_id || ""
         };
       }
 
-      function msgFields(m) {
+      function msgRow(m) {
         const author = m.sender === "me" ? "나" : (AGENTS[m.sender] || AGENTS.me).name;
         const ms = m.ms || Date.now();
         return {
-          fields: {
-            kind: { stringValue: "chat" },
-            author: { stringValue: author },
-            sender: { stringValue: m.sender || "me" },
-            text: { stringValue: String(m.text || "") },
-            tab: { stringValue: ROOM_NAME_BY_KEY[m.roomKey] || "전체 톡방" },
-            room: { stringValue: m.roomKey || "general" },
-            time: { stringValue: m.time || timeFromMs(ms) },
-            clientId: { stringValue: m.clientId || "" },
-            clientAt: { integerValue: String(ms) },
-            createdAt: { timestampValue: new Date(ms).toISOString() }
-          }
+          room: m.roomKey === "review" ? "review" : "general",
+          tab: ROOM_NAME_BY_KEY[m.roomKey] || "전체 톡방",
+          author: author,
+          sender: AGENTS[m.sender] ? m.sender : "me",
+          text: String(m.text || "").slice(0, 8000),
+          time_label: m.time || timeFromMs(ms),
+          client_id: m.clientId || null,
+          client_at: ms
         };
       }
 
-      async function createMsg(m, docId) {
-        const url = fsBase() + "/rooms/" + Sync.roomId + "/events" + (docId ? "?documentId=" + encodeURIComponent(docId) : "");
-        const r = await httpJson(url, { method: "POST", headers: fsHeaders(), body: JSON.stringify(msgFields(m)) });
-        if (r.status === 401) { await ensureAuth(true); return createMsg(m, docId); }
-        if (!r.ok && r.status !== 409) throw new Error("저장 실패 (" + r.status + ")");
-        if (r.status === 409) return null;
-        return (r.data.name || "").split("/").pop();
+      async function createMsg(m) {
+        const r = await httpJson(sbUrl(SB.table) + "?select=id", {
+          method: "POST",
+          headers: sbHeaders({ "Content-Type": "application/json", "Prefer": "return=representation" }),
+          body: JSON.stringify(msgRow(m))
+        });
+        if (r.status === 409) return null;               // client_id 중복 = 이미 저장됨
+        if (!r.ok) throw new Error("저장 실패 (" + r.status + ")");
+        const row = Array.isArray(r.data) ? r.data[0] : null;
+        return row && row.id ? row.id : null;
       }
 
       async function deleteDocs(ids) {
-        const list = (ids || []).filter(Boolean);
+        const list = (ids || []).filter((id) => id && String(id).indexOf("local_") !== 0);
         if (!list.length) return;
-        for (let i = 0; i < list.length; i += 20) {
-          const chunk = list.slice(i, i + 20);
-          const r = await httpJson(fsBase() + ":commit", {
-            method: "POST",
-            headers: fsHeaders(),
-            body: JSON.stringify({ writes: chunk.map((id) => ({ delete: fsDocPath() + "/events/" + id })) })
+        for (let i = 0; i < list.length; i += 40) {
+          const chunk = list.slice(i, i + 40);
+          const r = await httpJson(sbUrl(SB.table + "?id=in.(" + chunk.map(encodeURIComponent).join(",") + ")"), {
+            method: "DELETE",
+            headers: sbHeaders()
           });
           if (!r.ok) throw new Error("삭제 실패 (" + r.status + ")");
         }
       }
 
-      async function fetchEvents() {
-        const url = fsBase() + "/rooms/" + Sync.roomId + "/events?pageSize=300";
-        let r = await httpJson(url, { headers: fsHeaders() });
-        if (r.status === 401) { await ensureAuth(true); r = await httpJson(url, { headers: fsHeaders() }); }
+      async function fetchMessages() {
+        const q = "select=id,room,tab,author,sender,text,time_label,client_id,client_at,created_at" +
+          "&order=client_at.asc&limit=" + SB.fetchLimit;
+        const r = await httpJson(sbUrl(SB.table) + "?" + q, { headers: sbHeaders() });
         if (!r.ok) throw new Error("불러오기 실패 (" + r.status + ")");
-        return (r.data.documents || []).map(docToMsg).filter(Boolean);
+        return (Array.isArray(r.data) ? r.data : []).map(rowToMsg);
       }
 
       function loadPending() {
@@ -803,48 +689,37 @@
         }
       }
 
-      function defaultSeedMessages() {
-        const seed = getDefaultState().rooms.general || [];
+      /* 빈 방(처음 연 경우)에 넣는 이어가기 기록 — 2026-12-18 Supabase 이전 시점의 핵심 3건 */
+      function seedMessages() {
         const base = Date.now();
-        return seed.map((m, i) => ({
-          id: "seed_general_" + (i + 1),
-          sender: m.sender,
-          time: m.time,
-          text: m.text,
+        const seeds = [
+          {
+            sender: "pickle",
+            text: "🔄 AI 공동작업방을 Supabase로 옮겼습니다.\nFirebase 무료 읽기 한도(하루 5만 건)로 감시가 멈추던 문제가 없어졌어요.\n진행 중이던 09:00 일일보고 5인 분담과 일본동영상 편집 지시는 그대로 이어서 진행합니다."
+          },
+          {
+            sender: "pickle",
+            text: "📊 09:00 일일보고 5인 분담 (2026-12-17 확정)\n• 피클 — 총괄·마이피씨방 가동률·금융보고서·입출금·세금계산서·정산, 최종 단일 말풍선 보고\n• 버드 — 네이버 블로그·애드포스트 요약\n• 제미나이 — 구글 블로그·GA4·유튜브 3채널 지표\n• 뮤즈 — 인스타·스레드·틱톡·페이스북 반응·훅 제안\n• 챗GPT — 전일 업무·매장 운영·마감 일정 리마인드\n※ 금융·계좌·세무 민감정보는 이 방에 올리지 않습니다."
+          },
+          {
+            sender: "me",
+            text: "구글드라이브 일본동영상 폴더에 여행동영상이 시간순서대로 다 있어.\n다른 AI한테 대본 만들고 편집(음악, 자막, 스토리) 작업하게 지시 내려줘."
+          }
+        ];
+        return seeds.map((s, i) => ({
+          id: null,
+          sender: s.sender,
+          time: timeFromMs(base + i),
+          text: s.text,
           roomKey: "general",
           ms: base + i,
-          clientId: "seed-g1-" + (i + 1)
+          clientId: "seed-v2-" + (i + 1)
         }));
       }
 
       async function seedIfEmpty() {
-        const flag = (() => { try { return JSON.parse(lsGet(MIGRATE_KEY) || "{}") || {}; } catch (e) { return {}; } })();
-        if (Sync.docs.length === 0) {
-          const seeds = defaultSeedMessages();
-          for (const s of seeds) { try { await createMsg(s, s.id); } catch (e) {} }
-          if (!flag.legacyMigrated) {
-            const legacy = [];
-            Object.keys(state.rooms || {}).forEach((k) => {
-              (state.rooms[k] || []).forEach((m, i) => {
-                if (!m || !m.text) return;
-                if (["g1", "g2", "g3", "g4", "r1", "r2"].indexOf(String(m.id)) >= 0) return;
-                if (seeds.some((s) => s.text === m.text)) return;
-                legacy.push({
-                  id: "legacy_migrated_" + k + "_" + i,
-                  sender: AGENTS[m.sender] ? m.sender : "me",
-                  time: m.time || "",
-                  text: String(m.text),
-                  roomKey: k === "review" ? "review" : "general",
-                  ms: Date.now() + 100 + i,
-                  clientId: "legacy-" + k + "-" + i
-                });
-              });
-            });
-            for (const m of legacy) { try { await createMsg(m, m.id); } catch (e) {} }
-          }
-        }
-        flag.legacyMigrated = true;
-        lsSet(MIGRATE_KEY, JSON.stringify(flag));
+        if (Sync.docs.length > 0) return;
+        for (const s of seedMessages()) { try { await createMsg(s); } catch (e) {} }
       }
 
       async function flushQueue() {
@@ -866,9 +741,8 @@
         if (Sync.busy || !Sync.ready) return;
         Sync.busy = true;
         try {
-          await ensureAuth(false);
           await flushQueue();
-          Sync.docs = await fetchEvents();
+          Sync.docs = await fetchMessages();
           applyDocs();
           setSyncStatus("live");
         } catch (e) {
@@ -883,19 +757,18 @@
         Sync.started = true;
         setSyncStatus("connecting");
         try {
-          Sync.roomId = Sync.roomId || await sha256Hex(FB.salt + FB.roomCode);
           Sync.pending = loadPending();
-          await ensureAuth(false);
-          await ensureRoom();
+          Sync.docs = await fetchMessages();
           Sync.ready = true;
-          Sync.docs = await fetchEvents();
           await seedIfEmpty();
-          Sync.docs = await fetchEvents();
+          Sync.docs = await fetchMessages();
           applyDocs();
-          await syncTick();
-          if (Sync.timer) clearInterval(Sync.timer);
-          Sync.timer = setInterval(syncTick, 4000);
           setSyncStatus("live");
+          if (Sync.timer) clearInterval(Sync.timer);
+          Sync.timer = setInterval(syncTick, SB.pollMs);
+          document.addEventListener("visibilitychange", () => {
+            if (!document.hidden) syncTick();
+          });
         } catch (e) {
           Sync.started = false;
           setSyncStatus(navigator.onLine === false ? "offline" : "retrying");
