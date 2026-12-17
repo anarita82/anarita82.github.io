@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AI 공동작업방 — 4개 AI 협업 카톡방</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    :root {
+      --kakao-bg: #BACEE0;
+      --kakao-header: #A9BDCE;
+      --kakao-yellow: #FEE500;
+      --kakao-text: #191919;
+      --kakao-sub: #556677;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: "Inter", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #E9EEF3;
+      color: var(--kakao-text);
+    }
+    .chat-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .chat-scroll::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.16); border-radius: 999px; }
+    .chat-scroll::-webkit-scrollbar-track { background: transparent; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .bubble-me {
+      background: var(--kakao-yellow);
+      color: #191919;
+      border-radius: 14px 4px 14px 14px;
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+    }
+    .bubble-ai {
+      background: #FFFFFF;
+      color: #191919;
+      border-radius: 4px 14px 14px 14px;
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+    }
+    .date-pill {
+      background: rgba(0, 0, 0, 0.16);
+      color: #FFFFFF;
+      border-radius: 999px;
+      font-size: 11px;
+      padding: 4px 12px;
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 92px;
+      transform: translateX(-50%) translateY(16px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 60;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center md:p-4">
+  <!-- App Shell -->
+  <div id="app" class="w-full h-full md:max-w-[480px] md:h-[92vh] md:rounded-3xl md:shadow-2xl md:border md:border-slate-300/70 flex flex-col overflow-hidden bg-[#BACEE0] relative">
+
+    <!-- Top Header -->
+    <header class="shrink-0 px-3.5 pt-3 pb-2.5 bg-[#A9BDCE]/95 backdrop-blur border-b border-black/5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-2xl bg-[#FEE500] flex items-center justify-center text-sm font-extrabold text-[#191919] shadow-sm shrink-0">AI</div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-[15px] font-bold text-[#191919] truncate">AI 공동작업방</h1>
+              <span class="text-[12px] font-semibold text-[#3C4B59]">5</span>
+            </div>
+            <p class="text-[11px] text-[#3C4B59] truncate">피클 · 뮤즈 · 챗GPT · 제미나이 · 사장님</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <span id="syncBadge" class="hidden px-2 py-1 rounded-full text-[10px] font-bold bg-slate-200 text-slate-600 whitespace-nowrap">연결 중…</span>
+          <button id="btnOpenTemplates" type="button" title="작업 지시 템플릿" class="px-2.5 py-1.5 rounded-xl bg-white/75 hover:bg-white text-[11px] font-semibold text-[#191919] transition">
+            템플릿
+          </button>
+          <button id="btnOpenMenu" type="button" title="드라이브·설정 메뉴" class="w-8 h-8 rounded-xl bg-white/75 hover:bg-white flex items-center justify-center text-[#191919] font-bold text-sm transition">
+            ☰
+          </button>
+        </div>
+      </div>
+
+      <!-- Channel / View Tabs -->
+      <nav class="flex items-center gap-1.5 mt-2.5 overflow-x-auto no-scrollbar" aria-label="작업방 탭">
+        <button data-tab="general" class="tab-btn shrink-0 px-3 py-1 rounded-full text-[12px] font-semibold transition">전체 톡방</button>
+        <button data-tab="review" class="tab-btn shrink-0 px-3 py-1 rounded-full text-[12px] font-semibold transition">장비 리뷰</button>
+        <button data-tab="drive" class="tab-btn shrink-0 px-3 py-1 rounded-full text-[12px] font-semibold transition">구글 드라이브</button>
+      </nav>
+    </header>
+
+    <!-- Main View: Chat -->
+    <main id="chatView" class="flex-1 flex flex-col min-h-0">
+      <!-- Member Status Strip -->
+      <div class="shrink-0 px-3 py-2 bg-[#B2C6D8]/80 border-b border-black/5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <button data-mention="전체" class="mention-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/90 hover:bg-[#FEE500] text-[#191919] transition">@전체</button>
+        <button data-mention="제미나이" class="mention-btn shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/90 hover:bg-blue-50 text-blue-700 transition">
+          <span class="w-2 h-2 rounded-full bg-blue-500"></span>@제미나이
+        </button>
+        <button data-mention="피클" class="mention-btn shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/90 hover:bg-emerald-50 text-emerald-700 transition">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>@피클
+        </button>
+        <button data-mention="챗GPT" class="mention-btn shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/90 hover:bg-teal-50 text-teal-800 transition">
+          <span class="w-2 h-2 rounded-full bg-teal-600"></span>@챗GPT
+        </button>
+        <button data-mention="뮤즈" class="mention-btn shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/90 hover:bg-purple-50 text-purple-700 transition">
+          <span class="w-2 h-2 rounded-full bg-purple-500"></span>@뮤즈
+        </button>
+      </div>
+
+      <!-- Messages List -->
+      <div id="messageList" class="flex-1 overflow-y-auto chat-scroll px-3 py-3 space-y-3"></div>
+
+      <!-- Composer -->
+      <footer class="shrink-0 bg-white border-t border-slate-200 px-3 pt-2 pb-3">
+        <!-- Call All quick action bar right above input -->
+        <div class="mb-2">
+          <button id="btnCallAll" type="button" class="w-full py-2 rounded-xl bg-[#FEE500] hover:bg-[#f5dc00] text-[#191919] text-[13px] font-extrabold shadow-sm border border-black/10 flex items-center justify-center gap-1.5 transition active:scale-[0.99]">
+            <span>📢</span><span>모두 호출 (4개 AI 동시 지시)</span>
+          </button>
+        </div>
+        <!-- Sender selector row -->
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            <span class="text-[11px] text-slate-500 font-medium mr-0.5 shrink-0">작성자:</span>
+            <button data-sender="me" class="sender-btn shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-semibold transition">나</button>
+            <button data-sender="gemini" class="sender-btn shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-semibold transition">제미나이</button>
+            <button data-sender="pickle" class="sender-btn shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-semibold transition">피클</button>
+            <button data-sender="chatgpt" class="sender-btn shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-semibold transition">챗GPT</button>
+            <button data-sender="muse" class="sender-btn shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-semibold transition">뮤즈</button>
+          </div>
+          <button id="btnPasteHint" type="button" class="shrink-0 text-[11px] font-semibold text-blue-600 hover:text-blue-800 whitespace-nowrap">답변 붙여넣기</button>
+        </div>
+
+        <div class="flex items-end gap-2">
+          <textarea id="msgInput" rows="1" placeholder="메시지나 AI 답변을 입력하세요 (@이름 으로 호출)" class="flex-1 resize-none rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-[14px] leading-snug focus:outline-none focus:ring-2 focus:ring-[#FEE500] max-h-28 overflow-y-auto"></textarea>
+          <button id="btnSend" type="button" class="shrink-0 h-10 px-4 rounded-2xl bg-[#FEE500] hover:bg-[#f5dc00] text-[#191919] font-bold text-[13px] transition active:scale-95">
+            전송
+          </button>
+        </div>
+        <div class="flex items-center justify-between mt-1.5 px-0.5">
+          <span id="composerHint" class="text-[11px] text-slate-400">전송 후 말풍선의 '복사'로 각 AI 앱에 바로 전달할 수 있어요.</span>
+          <span class="text-[10px] text-slate-400 shrink-0 ml-2">Enter 전송</span>
+        </div>
+      </footer>
+    </main>
+
+    <!-- Secondary View: Google Drive Hub -->
+    <section id="driveView" class="hidden flex-1 overflow-y-auto chat-scroll bg-[#F4F6F8] p-3.5 space-y-3.5">
+      <!-- Connected Folder Summary -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold mb-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              AI공동작업방 연결됨
+            </div>
+            <h2 class="text-[15px] font-bold text-slate-900">구글 드라이브 허브</h2>
+            <p class="text-[12px] text-slate-500 mt-0.5">대화 기록을 마크다운(.md)으로 저장해 4개 AI가 같은 문서를 읽게 하세요.</p>
+          </div>
+          <a href="https://drive.google.com/drive/folders/18Rl5PCQ_oHViN5T5ap53qkWtvhxV32Eq" target="_blank" rel="noopener noreferrer" class="shrink-0 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-semibold transition">
+            폴더 열기 ↗
+          </a>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 mt-3">
+          <button id="btnExportMd" type="button" class="px-3 py-2.5 rounded-xl bg-[#FEE500] hover:bg-[#f4db00] text-[#191919] text-[12px] font-bold text-center transition">
+            대화 .md 내보내기
+          </button>
+          <button id="btnCopyAll" type="button" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[12px] font-bold text-center transition">
+            전체 릴레이 복사
+          </button>
+          <button id="btnExportJson" type="button" class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-[12px] font-semibold text-center transition">
+            백업 (.json) 저장
+          </button>
+          <label class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-[12px] font-semibold text-center cursor-pointer transition">
+            파일 불러오기
+            <input id="importFileInput" type="file" accept=".json,.md,.txt" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Drive Bookmarks -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-[14px] font-bold text-slate-900">연동된 드라이브 문서</h3>
+          <button id="btnToggleAddLink" type="button" class="text-[12px] font-semibold text-blue-600 hover:text-blue-800">+ 링크 추가</button>
+        </div>
+
+        <form id="addLinkForm" class="hidden mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <input id="linkTitleInput" type="text" placeholder="문서 이름 (예: 04_블로그.md)" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-[13px] focus:outline-none focus:ring-2 focus:ring-blue-400" />
+          <input id="linkUrlInput" type="url" placeholder="https://drive.google.com/..." class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-[13px] focus:outline-none focus:ring-2 focus:ring-blue-400" />
+          <div class="flex justify-end gap-1.5">
+            <button id="btnCancelAddLink" type="button" class="px-3 py-1.5 rounded-lg text-[12px] text-slate-600 hover:bg-slate-200">취소</button>
+            <button type="submit" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[12px] font-semibold hover:bg-blue-700">저장</button>
+          </div>
+        </form>
+
+        <div id="driveLinksList" class="space-y-2"></div>
+      </div>
+
+      <!-- Role Matrix -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+        <h3 class="text-[14px] font-bold text-slate-900 mb-2.5">4개 AI 역할 분담</h3>
+        <div class="space-y-2" id="roleCards"></div>
+      </div>
+
+      <!-- Optional Direct API Note -->
+      <div class="bg-slate-100 rounded-2xl p-3.5 border border-slate-200/80 text-[12px] text-slate-600 leading-relaxed">
+        <div class="font-bold text-slate-800 mb-1">💡 폰 홈 화면에 앱처럼 두는 팁</div>
+        브라우저 메뉴에서 <strong>홈 화면에 추가</strong>를 누르고, 위 드라이브 폴더도 안드로이드 <strong>Drive 바로가기</strong> 위젯으로 빼 두면 카톡방처럼 한 번에 열 수 있습니다.
+      </div>
+    </section>
+
+    <!-- Templates Modal -->
+    <div id="templatesModal" class="hidden fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 p-3">
+      <div class="w-full max-w-[440px] bg-white rounded-3xl shadow-2xl overflow-hidden max-h-[82vh] flex flex-col">
+        <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
+          <h2 class="text-[15px] font-bold text-slate-900">작업 지시 템플릿</h2>
+          <button data-close="templatesModal" type="button" class="w-7 h-7 rounded-full hover:bg-slate-100 text-slate-500 font-bold">✕</button>
+        </div>
+        <div id="templateList" class="p-3.5 overflow-y-auto space-y-2"></div>
+      </div>
+    </div>
+
+    <!-- Menu / Settings Modal -->
+    <div id="menuModal" class="hidden fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 p-3">
+      <div class="w-full max-w-[440px] bg-white rounded-3xl shadow-2xl overflow-hidden max-h-[84vh] flex flex-col">
+        <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
+          <h2 class="text-[15px] font-bold text-slate-900">작업방 관리 · 드라이브</h2>
+          <button data-close="menuModal" type="button" class="w-7 h-7 rounded-full hover:bg-slate-100 text-slate-500 font-bold">✕</button>
+        </div>
+        <div class="p-4 overflow-y-auto space-y-4">
+          <div class="space-y-2">
+            <button id="menuExportMd" type="button" class="w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between">
+              <span class="text-[13px] font-semibold text-slate-800">현재 탭 대화 .md 다운로드</span>
+              <span class="text-[11px] text-slate-500">드라이브 업로드용</span>
+            </button>
+            <button id="menuCopyRule" type="button" class="w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between">
+              <span class="text-[13px] font-semibold text-slate-800">AI 공통 규칙 요약 복사</span>
+              <span class="text-[11px] text-slate-500">규칙.md 기준</span>
+            </button>
+            <a href="https://docs.google.com/document/d/1aLdPiWeU3dE0kOtiCahc6pCACxJmd1ebpsBvpRPeSjo/edit?usp=drivesdk&ouid=114506507674149268379" target="_blank" rel="noopener noreferrer" class="w-full px-3.5 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-100 flex items-center justify-between">
+              <span class="text-[13px] font-semibold text-blue-700">구글 드라이브 규칙.md 열기</span>
+              <span class="text-[12px] text-blue-600">↗</span>
+            </a>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100">
+            <h3 class="text-[13px] font-bold text-slate-800 mb-1.5">대화 초기화</h3>
+            <p class="text-[11px] text-slate-500 mb-2">현재 탭의 메시지를 비우거나 기본 예시로 되돌립니다.</p>
+            <div class="flex gap-2">
+              <button id="btnClearTab" type="button" class="flex-1 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-[12px] font-semibold">현재 탭 비우기</button>
+              <button id="btnResetDemo" type="button" class="flex-1 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[12px] font-semibold">초기 상태 복원</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Call All Modal -->
+    <div id="callAllModal" class="hidden fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 p-3">
+      <div class="w-full max-w-[440px] bg-white rounded-3xl shadow-2xl overflow-hidden max-h-[86vh] flex flex-col">
+        <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between bg-[#FEE500]/25">
+          <div>
+            <h2 class="text-[15px] font-bold text-slate-900">📢 모두 호출 (4개 AI 동시 지시)</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">주제 한 번만 적으면 역할별 호출 메시지가 자동 생성됩니다.</p>
+          </div>
+          <button data-close="callAllModal" type="button" class="w-7 h-7 rounded-full hover:bg-black/5 text-slate-600 font-bold">✕</button>
+        </div>
+        <div class="p-4 overflow-y-auto space-y-3">
+          <div>
+            <label for="callAllTopic" class="block text-[12px] font-bold text-slate-700 mb-1">작업 주제 / 제품명</label>
+            <input id="callAllTopic" type="text" placeholder="예: 커세어 SABRE v3 PRO Ergo 리뷰" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#FEE500]" />
+          </div>
+          <div>
+            <label for="callAllDetail" class="block text-[12px] font-bold text-slate-700 mb-1">원본 링크 · 추가 지시 (선택)</label>
+            <textarea id="callAllDetail" rows="2" placeholder="예: 링크, 비교 대상, 직접 써본 느낌, 게시 일정 등" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-[13px] resize-none focus:outline-none focus:ring-2 focus:ring-[#FEE500]"></textarea>
+          </div>
+          <div>
+            <span class="block text-[12px] font-bold text-slate-700 mb-1.5">호출할 AI 선택</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-blue-50/70 border border-blue-100 cursor-pointer text-[12px] font-semibold text-blue-800">
+                <input type="checkbox" class="call-all-target accent-blue-600" value="gemini" checked /> 제미나이 (조사·비교)
+              </label>
+              <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-emerald-50/70 border border-emerald-100 cursor-pointer text-[12px] font-semibold text-emerald-800">
+                <input type="checkbox" class="call-all-target accent-emerald-600" value="pickle" checked /> 피클 (블로그 초안)
+              </label>
+              <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-teal-50/70 border border-teal-100 cursor-pointer text-[12px] font-semibold text-teal-800">
+                <input type="checkbox" class="call-all-target accent-teal-600" value="chatgpt" checked /> 챗GPT (유튜브·쇼츠)
+              </label>
+              <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-purple-50/70 border border-purple-100 cursor-pointer text-[12px] font-semibold text-purple-800">
+                <input type="checkbox" class="call-all-target accent-purple-600" value="muse" checked /> 뮤즈 (검수·보고)
+              </label>
+            </div>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button id="btnCallAllDraft" type="button" class="flex-1 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[12px] font-bold transition">입력창에 넣기</button>
+            <button id="btnCallAllSend" type="button" class="flex-[1.4] px-3 py-2.5 rounded-xl bg-[#FEE500] hover:bg-[#f5dc00] text-[#191919] text-[12px] font-extrabold transition active:scale-95">톡방 전송 + 복사</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confirm Clear Modal (No native confirm()) -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+      <div class="w-full max-w-[320px] bg-white rounded-2xl p-4 shadow-2xl">
+        <h3 id="confirmTitle" class="text-[15px] font-bold text-slate-900">확인</h3>
+        <p id="confirmBody" class="text-[13px] text-slate-600 mt-1.5"></p>
+        <div class="flex justify-end gap-2 mt-4">
+          <button data-close="confirmModal" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-[12px] font-semibold">취소</button>
+          <button id="btnConfirmOk" type="button" class="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-[12px] font-semibold">진행</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast bg-slate-900/90 text-white text-[12px] font-medium px-4 py-2 rounded-full shadow-lg"></div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "ai_kakao_room_v1";
+
+      const AGENTS = {
+        me:      { id: "me",      name: "나(사장님)", short: "나",   color: "bg-[#FEE500] text-[#191919]", role: "링크 입력 · 직접 경험 코멘트 · 최종 승인" },
+        gemini:  { id: "gemini",  name: "제미나이",   short: "G",   color: "bg-blue-600 text-white",      role: "제품 조사 · 스펙/수치 정리 · 경쟁 제품 비교" },
+        pickle:  { id: "pickle",  name: "피클",       short: "P",   color: "bg-emerald-600 text-white",   role: "블로그 글 초안(네이버/구글) · 자료 수집 보조" },
+        chatgpt: { id: "chatgpt", name: "챗GPT",      short: "C",   color: "bg-teal-700 text-white",      role: "ESCON·옥스PC 유튜브 스크립트 · 쇼츠/릴스 대본" },
+        muse:    { id: "muse",    name: "뮤즈",       short: "M",   color: "bg-purple-600 text-white",    role: "전체 실행 관리 · 검수 체크리스트 · 게시/예약" }
+      };
+
+      const DEFAULT_LINKS = [
+        {
+          id: "folder-main",
+          title: "AI공동작업방 (메인 폴더)",
+          type: "폴더",
+          url: "https://drive.google.com/drive/folders/18Rl5PCQ_oHViN5T5ap53qkWtvhxV32Eq",
+          locked: true
+        },
+        {
+          id: "doc-rule",
+          title: "규칙.md (4개 AI 공통 지침)",
+          type: "문서",
+          url: "https://docs.google.com/document/d/1aLdPiWeU3dE0kOtiCahc6pCACxJmd1ebpsBvpRPeSjo/edit?usp=drivesdk&ouid=114506507674149268379",
+          locked: true
+        },
+        {
+          id: "doc-plan",
+          title: "장비-리뷰-파이프라인-계획.md",
+          type: "계획서",
+          url: "https://drive.google.com/file/d/1oGez7MURmKsSFtvTTzhFwYqBV9ntYn52/view?usp=drivesdk",
+          locked: true
+        }
+      ];
+
+      const TEMPLATES = [
+        {
+          title: "전체 릴레이 시작 (@전체)",
+          badge: "전체",
+          color: "bg-slate-800 text-white",
+          text: "@전체 새 작업 시작합니다.\n- 제품/주제: \n- 원본 링크: \n- 드라이브 참고: AI공동작업방/규칙.md\n\n순서: @제미나이 조사 → @피클 블로그 → @챗GPT 스크립트 → @뮤즈 검수/체크리스트"
+        },
+        {
+          title: "01. 제품 조사 & 비교 (@제미나이)",
+          badge: "제미나이",
+          color: "bg-blue-600 text-white",
+          text: "@제미나이 아래 제품의 핵심 스펙, 테스트 수치(출처 명시), 가격, 경쟁 제품 비교 표를 정리해 주세요.\n- 제품명/링크: \n- 비교 대상: \n- 주의: 원문 복사 금지, 확인 안 된 최저가 표현 금지"
+        },
+        {
+          title: "02. 블로그 초안 작성 (@피클)",
+          badge: "피클",
+          color: "bg-emerald-600 text-white",
+          text: "@피클 정리된 스펙을 바탕으로 네이버(anarita)/구글 블로그 검색용 초안을 작성해 주세요.\n- 포함 항목: 스펙 표, 장단점, 가격(확인일 표기), 구매 링크 자리\n- 직접 체험 여부: [미체험 - 스펙 기준 / 직접 써봄]"
+        },
+        {
+          title: "03. 유튜브·쇼츠 대본 (@챗GPT)",
+          badge: "챗GPT",
+          color: "bg-teal-700 text-white",
+          text: "@챗GPT 아래 채널용으로 각각 분리해서 대본을 써 주세요.\n1) ESCON 유튜브: 긴 리뷰 스크립트 + 제목 3개 + 썸네일 문구\n2) 옥스PC상일동: 매장 좌석 체험 관점\n3) 쇼츠/릴스: 15~30초 대본 + 첫 2초 훅"
+        },
+        {
+          title: "04. 검수 체크리스트 & 보고 (@뮤즈)",
+          badge: "뮤즈",
+          color: "bg-purple-600 text-white",
+          text: "@뮤즈 결과물 검수 체크리스트(가격 확인일, 출처 표기, 자막 잘림, 음성 싱크)를 정리하고 게시 전 승인 요청 형식으로 보고해 주세요."
+        }
+      ];
+
+      function nowTime() {
+        const d = new Date();
+        const hh = d.getHours();
+        const mm = String(d.getMinutes()).padStart(2, "0");
+        const ampm = hh >= 12 ? "오후" : "오전";
+        const h12 = hh % 12 === 0 ? 12 : hh % 12;
+        return ampm + " " + h12 + ":" + mm;
+      }
+
+      function todayLabel() {
+        const d = new Date();
+        const days = ["일", "월", "화", "수", "목", "금", "토"];
+        return d.getFullYear() + "년 " + (d.getMonth() + 1) + "월 " + d.getDate() + "일 " + days[d.getDay()] + "요일";
+      }
+
+      function getDefaultState() {
+        return {
+          activeTab: "general",
+          sender: "me",
+          driveLinks: JSON.parse(JSON.stringify(DEFAULT_LINKS)),
+          rooms: {
+            general: [
+              {
+                id: "g1",
+                sender: "muse",
+                time: "오후 3:00",
+                text: "AI 공동작업방 열었습니다. 구글 드라이브 `AI공동작업방/규칙.md` 기준으로 진행할게요. 아래에서 @이름 을 눌러 역할을 호출하세요."
+              },
+              {
+                id: "g2",
+                sender: "gemini",
+                time: "오후 3:01",
+                text: "제미나이 준비 완료! 제품 조사, 스펙·테스트 수치 정리, 경쟁 제품 비교를 맡겠습니다."
+              },
+              {
+                id: "g3",
+                sender: "pickle",
+                time: "오후 3:01",
+                text: "피클 준비 완료! 네이버·구글 블로그 검색용 초안 작성을 담당할게요."
+              },
+              {
+                id: "g4",
+                sender: "chatgpt",
+                time: "오후 3:02",
+                text: "챗GPT 준비 완료! ESCON·옥스PC상일동 유튜브 스크립트와 쇼츠/릴스 훅·대본을 다듬어 드립니다."
+              }
+            ],
+            review: [
+              {
+                id: "r1",
+                sender: "me",
+                time: "오후 3:05",
+                text: "@전체 첫 테스트 제품입니다.\nCORSAIR SABRE v3 PRO Ergo (퀘이사존 리뷰)\n- 41g, 유무선 8,000Hz, PureVector 조준 보정, 259,900원\n- 비교 대상: 지슈라2 (60g, 2,000Hz)\n- 훅 후보: \"41g에 8K, 조준까지 보정하는 마우스?\""
+              },
+              {
+                id: "r2",
+                sender: "gemini",
+                time: "오후 3:06",
+                text: "[예시 흐름] 스펙 기준 비교 완료:\n• 무게: SABRE v3 PRO Ergo 41g vs 지슈라2 60g\n• 폴링레이트: 유무선 8,000Hz vs 2,000Hz\n• 가격: 259,900원 (게시 전 현재가 재확인 필요)\n다음 순서 → @피클 블로그 초안"
+              }
+            ]
+          }
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return getDefaultState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || !parsed.rooms || !parsed.driveLinks) return getDefaultState();
+          return parsed;
+        } catch (e) {
+          return getDefaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // ignore storage quota / sandbox restrictions
+        }
+      }
+
+      /* ───────────── Firestore 실시간 동기화 (family-calendar-woo) ─────────────
+         · ai-room.html 과 같은 Firebase 프로젝트·같은 보안 규칙(autoJoin #6)을 그대로 씁니다.
+         · rooms/{sha256("ai-workroom:ai-kakao-room")}/events 에 kind:"chat" 문서로 저장.
+         · 4초 폴링 + 전송 즉시 갱신. 실패한 메시지는 이 기기에 큐로 쌓아 두었다가 다시 보냅니다.
+      ─────────────────────────────────────────────────────────────────────── */
+      const FB = {
+        apiKey: "AIzaSyCutf-64Bl3sXtm-xZtr5vRZUqwpkNI6NY",
+        project: "family-calendar-woo",
+        salt: "ai-workroom:",
+        roomCode: "ai-kakao-room",
+        // sha256("ai-workroom:ai-kakao-room") — crypto.subtle 을 못 쓰는 환경용 상수
+        roomIdFallback: "5c2ba64e5b8b799ace551452e6a339fba8523cb2f37bb87bac1d321de89abf4b"
+      };
+      const AUTH_KEY = "ai_kakao_room_auth_v1";
+      const PENDING_KEY = "ai_kakao_room_queue_v1";
+      const MIGRATE_KEY = "ai_kakao_room_migrate_v1";
+      const ROOM_NAME_BY_KEY = { general: "전체 톡방", review: "장비 리뷰" };
+      const ROOM_KEY_BY_NAME = { "전체 톡방": "general", "장비 리뷰": "review" };
+      const AGENT_KEY_BY_NAME = {
+        "나": "me", "나(사장님)": "me", "제미나이": "gemini", "피클": "pickle", "챗GPT": "chatgpt", "뮤즈": "muse"
+      };
+
+      const Sync = {
+        roomId: "",
+        uid: "",
+        idToken: "",
+        tokenExp: 0,
+        docs: [],
+        pending: [],
+        ready: false,
+        started: false,
+        busy: false,
+        live: false,
+        status: "idle",
+        lastSig: "",
+        timer: null
+      };
+
+      function lsGet(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+      function lsSet(key, val) { try { localStorage.setItem(key, val); } catch (e) {} }
+
+      async function sha256Hex(text) {
+        if (window.crypto && window.crypto.subtle && window.isSecureContext) {
+          try {
+            const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+            return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+          } catch (e) { /* 상수로 대체 */ }
+        }
+        return FB.roomIdFallback;
+      }
+
+      async function httpJson(url, opts) {
+        const init = Object.assign({ method: "GET" }, opts || {});
+        const res = await fetch(url, init);
+        const text = await res.text();
+        let data = null;
+        if (text) { try { data = JSON.parse(text); } catch (e) { data = null; } }
+        return { ok: res.ok, status: res.status, data: data || {} };
+      }
+
+      function fsBase() {
+        return "https://firestore.googleapis.com/v1/projects/" + FB.project + "/databases/(default)/documents";
+      }
+      function fsDocPath() {
+        return "projects/" + FB.project + "/databases/(default)/documents/rooms/" + Sync.roomId;
+      }
+      function fsHeaders() {
+        return { "Authorization": "Bearer " + Sync.idToken, "Content-Type": "application/json" };
+      }
+
+      function loadAuth() { try { return JSON.parse(lsGet(AUTH_KEY) || "null") || {}; } catch (e) { return {}; } }
+      function saveAuth(data) { lsSet(AUTH_KEY, JSON.stringify(data)); }
+
+      async function ensureAuth(force) {
+        const saved = loadAuth();
+        if (!force && saved.idToken && saved.uid && saved.exp && saved.exp - 120000 > Date.now()) {
+          Sync.uid = saved.uid;
+          Sync.idToken = saved.idToken;
+          Sync.tokenExp = saved.exp;
+          return;
+        }
+        if (saved.refreshToken) {
+          const r = await httpJson("https://securetoken.googleapis.com/v1/token?key=" + FB.apiKey, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(saved.refreshToken)
+          });
+          if (r.ok && r.data.id_token) {
+            Sync.uid = r.data.user_id || saved.uid;
+            Sync.idToken = r.data.id_token;
+            Sync.tokenExp = Date.now() + Number(r.data.expires_in || 3600) * 1000;
+            saveAuth({ uid: Sync.uid, idToken: Sync.idToken, refreshToken: r.data.refresh_token || saved.refreshToken, exp: Sync.tokenExp });
+            return;
+          }
+        }
+        const r = await httpJson("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + FB.apiKey, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ returnSecureToken: true })
+        });
+        if (!r.ok || !r.data.idToken) throw new Error("기기 인증 실패 (" + r.status + ")");
+        Sync.uid = r.data.localId;
+        Sync.idToken = r.data.idToken;
+        Sync.tokenExp = Date.now() + Number(r.data.expiresIn || 3600) * 1000;
+        saveAuth({ uid: Sync.uid, idToken: Sync.idToken, refreshToken: r.data.refreshToken, exp: Sync.tokenExp });
+      }
+
+      async function ensureRoom() {
+        const url = fsBase() + "/rooms/" + Sync.roomId;
+        const r = await httpJson(url, { headers: fsHeaders() });
+        if (r.status === 401) { await ensureAuth(true); return ensureRoom(); }
+        if (r.ok) return;
+        if (r.status === 404) {
+          const body = {
+            fields: {
+              schema: { integerValue: "1" },
+              kind: { stringValue: "ai-workroom" },
+              name: { stringValue: "AI 카톡방" },
+              code: { stringValue: FB.roomCode },
+              createdAt: { timestampValue: new Date().toISOString() },
+              allowedUids: { arrayValue: { values: [{ stringValue: Sync.uid }] } },
+              adminUids: { arrayValue: { values: [{ stringValue: Sync.uid }] } },
+              autoJoin: { booleanValue: true }
+            }
+          };
+          const c = await httpJson(fsBase() + "/rooms?documentId=" + Sync.roomId, {
+            method: "POST", headers: fsHeaders(), body: JSON.stringify(body)
+          });
+          if (c.ok) return;
+        }
+        // 방은 있는데 내 기기가 승인 목록에 없음 → autoJoin (보안 규칙 #6)
+        const commit = await httpJson(fsBase() + ":commit", {
+          method: "POST",
+          headers: fsHeaders(),
+          body: JSON.stringify({
+            writes: [{
+              transform: {
+                document: fsDocPath(),
+                fieldTransforms: [{
+                  fieldPath: "allowedUids",
+                  appendMissingElements: { values: [{ stringValue: Sync.uid }] }
+                }]
+              }
+            }]
+          })
+        });
+        if (!commit.ok) throw new Error("방 입장 실패 (" + commit.status + ")");
+      }
+
+      function fsField(v) {
+        if (!v || typeof v !== "object") return null;
+        if ("stringValue" in v) return v.stringValue;
+        if ("integerValue" in v) return Number(v.integerValue);
+        if ("doubleValue" in v) return Number(v.doubleValue);
+        if ("booleanValue" in v) return !!v.booleanValue;
+        if ("timestampValue" in v) return v.timestampValue;
+        return null;
+      }
+
+      function timeFromMs(ms) {
+        if (!ms) return "";
+        const d = new Date(ms);
+        const hh = d.getHours();
+        const ampm = hh >= 12 ? "오후" : "오전";
+        const h12 = hh % 12 === 0 ? 12 : hh % 12;
+        return ampm + " " + h12 + ":" + String(d.getMinutes()).padStart(2, "0");
+      }
+
+      function docToMsg(doc) {
+        const f = doc.fields || {};
+        const kind = fsField(f.kind);
+        if (kind && kind !== "chat") return null;
+        const text = fsField(f.text) || "";
+        if (!text) return null;
+        const authorName = fsField(f.author) || "";
+        let sender = fsField(f.sender) || AGENT_KEY_BY_NAME[authorName] || "me";
+        if (!AGENTS[sender]) sender = "me";
+        const roomName = fsField(f.tab) || "전체 톡방";
+        const roomKey = fsField(f.room) || ROOM_KEY_BY_NAME[roomName] || "general";
+        const created = fsField(f.createdAt);
+        const clientAt = fsField(f.clientAt);
+        const ms = Number(clientAt) || (created ? Date.parse(created) : 0) || Date.now();
+        return {
+          id: (doc.name || "").split("/").pop(),
+          sender: sender,
+          time: fsField(f.time) || timeFromMs(ms),
+          text: text,
+          roomKey: roomKey,
+          ms: ms,
+          clientId: fsField(f.clientId) || ""
+        };
+      }
+
+      function msgFields(m) {
+        const author = m.sender === "me" ? "나" : (AGENTS[m.sender] || AGENTS.me).name;
+        const ms = m.ms || Date.now();
+        return {
+          fields: {
+            kind: { stringValue: "chat" },
+            author: { stringValue: author },
+            sender: { stringValue: m.sender || "me" },
+            text: { stringValue: String(m.text || "") },
+            tab: { stringValue: ROOM_NAME_BY_KEY[m.roomKey] || "전체 톡방" },
+            room: { stringValue: m.roomKey || "general" },
+            time: { stringValue: m.time || timeFromMs(ms) },
+            clientId: { stringValue: m.clientId || "" },
+            clientAt: { integerValue: String(ms) },
+            createdAt: { timestampValue: new Date(ms).toISOString() }
+          }
+        };
+      }
+
+      async function createMsg(m, docId) {
+        const url = fsBase() + "/rooms/" + Sync.roomId + "/events" + (docId ? "?documentId=" + encodeURIComponent(docId) : "");
+        const r = await httpJson(url, { method: "POST", headers: fsHeaders(), body: JSON.stringify(msgFields(m)) });
+        if (r.status === 401) { await ensureAuth(true); return createMsg(m, docId); }
+        if (!r.ok && r.status !== 409) throw new Error("저장 실패 (" + r.status + ")");
+        if (r.status === 409) return null;
+        return (r.data.name || "").split("/").pop();
+      }
+
+      async function deleteDocs(ids) {
+        const list = (ids || []).filter(Boolean);
+        if (!list.length) return;
+        for (let i = 0; i < list.length; i += 20) {
+          const chunk = list.slice(i, i + 20);
+          const r = await httpJson(fsBase() + ":commit", {
+            method: "POST",
+            headers: fsHeaders(),
+            body: JSON.stringify({ writes: chunk.map((id) => ({ delete: fsDocPath() + "/events/" + id })) })
+          });
+          if (!r.ok) throw new Error("삭제 실패 (" + r.status + ")");
+        }
+      }
+
+      async function fetchEvents() {
+        const url = fsBase() + "/rooms/" + Sync.roomId + "/events?pageSize=300";
+        let r = await httpJson(url, { headers: fsHeaders() });
+        if (r.status === 401) { await ensureAuth(true); r = await httpJson(url, { headers: fsHeaders() }); }
+        if (!r.ok) throw new Error("불러오기 실패 (" + r.status + ")");
+        return (r.data.documents || []).map(docToMsg).filter(Boolean);
+      }
+
+      function loadPending() {
+        try {
+          const arr = JSON.parse(lsGet(PENDING_KEY) || "[]");
+          return Array.isArray(arr) ? arr : [];
+        } catch (e) { return []; }
+      }
+      function savePending() { lsSet(PENDING_KEY, JSON.stringify(Sync.pending.slice(-200))); }
+
+      function applyDocs() {
+        const seenClient = {};
+        Sync.docs.forEach((d) => { if (d.clientId) seenClient[d.clientId] = true; });
+        Sync.pending = Sync.pending.filter((p) => !seenClient[p.clientId]);
+        savePending();
+
+        const byRoom = { general: [], review: [] };
+        Sync.docs.forEach((d) => {
+          const key = byRoom[d.roomKey] ? d.roomKey : "general";
+          byRoom[key].push(d);
+        });
+        Sync.pending.forEach((p) => {
+          const key = byRoom[p.roomKey] ? p.roomKey : "general";
+          byRoom[key].push(p);
+        });
+        Object.keys(byRoom).forEach((k) => byRoom[k].sort((a, b) => (a.ms || 0) - (b.ms || 0)));
+
+        state.rooms = byRoom;
+        saveState();
+
+        const sig = Object.keys(byRoom).map((k) => k + ":" + byRoom[k].map((m) => m.id + "|" + (m.sent ? "s" : "")).join(",")).join(";");
+        if (sig === Sync.lastSig) return;
+        Sync.lastSig = sig;
+        if (state.activeTab !== "drive") renderMessages();
+      }
+
+      function setSyncStatus(status) {
+        Sync.status = status;
+        const badge = document.getElementById("syncBadge");
+        if (badge) {
+          if (status === "live") {
+            badge.classList.add("hidden");
+          } else {
+            badge.classList.remove("hidden");
+            if (status === "connecting") {
+              badge.className = "px-2 py-1 rounded-full text-[10px] font-bold bg-slate-200 text-slate-600 whitespace-nowrap";
+              badge.textContent = "연결 중…";
+            } else if (status === "offline") {
+              badge.className = "px-2 py-1 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 whitespace-nowrap";
+              badge.textContent = "오프라인 · 이 기기에만";
+            } else {
+              badge.className = "px-2 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 whitespace-nowrap";
+              badge.textContent = "다시 연결 중";
+            }
+          }
+        }
+        if (status === "live") {
+          if (!Sync.live) {
+            Sync.live = true;
+            showToast("실시간 연결됨 · 다른 기기와 함께 보는 톡방입니다");
+          }
+        } else {
+          Sync.live = false;
+        }
+      }
+
+      function defaultSeedMessages() {
+        const seed = getDefaultState().rooms.general || [];
+        const base = Date.now();
+        return seed.map((m, i) => ({
+          id: "seed_general_" + (i + 1),
+          sender: m.sender,
+          time: m.time,
+          text: m.text,
+          roomKey: "general",
+          ms: base + i,
+          clientId: "seed-g1-" + (i + 1)
+        }));
+      }
+
+      async function seedIfEmpty() {
+        const flag = (() => { try { return JSON.parse(lsGet(MIGRATE_KEY) || "{}") || {}; } catch (e) { return {}; } })();
+        if (Sync.docs.length === 0) {
+          const seeds = defaultSeedMessages();
+          for (const s of seeds) { try { await createMsg(s, s.id); } catch (e) {} }
+          if (!flag.legacyMigrated) {
+            const legacy = [];
+            Object.keys(state.rooms || {}).forEach((k) => {
+              (state.rooms[k] || []).forEach((m, i) => {
+                if (!m || !m.text) return;
+                if (["g1", "g2", "g3", "g4", "r1", "r2"].indexOf(String(m.id)) >= 0) return;
+                if (seeds.some((s) => s.text === m.text)) return;
+                legacy.push({
+                  id: "legacy_migrated_" + k + "_" + i,
+                  sender: AGENTS[m.sender] ? m.sender : "me",
+                  time: m.time || "",
+                  text: String(m.text),
+                  roomKey: k === "review" ? "review" : "general",
+                  ms: Date.now() + 100 + i,
+                  clientId: "legacy-" + k + "-" + i
+                });
+              });
+            });
+            for (const m of legacy) { try { await createMsg(m, m.id); } catch (e) {} }
+          }
+        }
+        flag.legacyMigrated = true;
+        lsSet(MIGRATE_KEY, JSON.stringify(flag));
+      }
+
+      async function flushQueue() {
+        if (!Sync.ready) return;
+        const list = Sync.pending.filter((m) => !m.sent);
+        for (const m of list) {
+          try {
+            await createMsg(m);
+            m.sent = true;
+            savePending();
+          } catch (e) {
+            setSyncStatus("offline");
+            return;
+          }
+        }
+      }
+
+      async function syncTick() {
+        if (Sync.busy || !Sync.ready) return;
+        Sync.busy = true;
+        try {
+          await ensureAuth(false);
+          await flushQueue();
+          Sync.docs = await fetchEvents();
+          applyDocs();
+          setSyncStatus("live");
+        } catch (e) {
+          setSyncStatus(navigator.onLine === false ? "offline" : "retrying");
+        } finally {
+          Sync.busy = false;
+        }
+      }
+
+      async function startSync() {
+        if (Sync.started) return;
+        Sync.started = true;
+        setSyncStatus("connecting");
+        try {
+          Sync.roomId = Sync.roomId || await sha256Hex(FB.salt + FB.roomCode);
+          Sync.pending = loadPending();
+          await ensureAuth(false);
+          await ensureRoom();
+          Sync.ready = true;
+          Sync.docs = await fetchEvents();
+          await seedIfEmpty();
+          Sync.docs = await fetchEvents();
+          applyDocs();
+          await syncTick();
+          if (Sync.timer) clearInterval(Sync.timer);
+          Sync.timer = setInterval(syncTick, 4000);
+          setSyncStatus("live");
+        } catch (e) {
+          Sync.started = false;
+          setSyncStatus(navigator.onLine === false ? "offline" : "retrying");
+          setTimeout(startSync, 15000);
+        }
+      }
+
+      function queueMessage(senderKey, text, roomKey) {
+        const ms = Date.now();
+        const msg = {
+          id: "local_" + ms + "_" + Math.random().toString(36).slice(2, 6),
+          sender: AGENTS[senderKey] ? senderKey : "me",
+          time: nowTime(),
+          text: text,
+          roomKey: roomKey,
+          ms: ms,
+          clientId: "c_" + ms + "_" + Math.random().toString(36).slice(2, 8),
+          sent: false
+        };
+        Sync.pending.push(msg);
+        savePending();
+        if (!state.rooms[roomKey]) state.rooms[roomKey] = [];
+        state.rooms[roomKey].push(msg);
+        state.rooms[roomKey].sort((a, b) => (a.ms || 0) - (b.ms || 0));
+        saveState();
+        renderMessages();
+        if (Sync.ready) syncTick();
+        return msg;
+      }
+
+      async function remoteDelete(ids) {
+        const real = (ids || []).filter((id) => id && String(id).indexOf("local_") !== 0);
+        if (!Sync.ready || !real.length) return;
+        try { await deleteDocs(real); } catch (e) { setSyncStatus("offline"); }
+        if (Sync.ready) syncTick();
+      }
+
+      let state = loadState();
+      let pendingConfirmAction = null;
+
+      // DOM refs
+      const chatView = document.getElementById("chatView");
+      const driveView = document.getElementById("driveView");
+      const messageList = document.getElementById("messageList");
+      const msgInput = document.getElementById("msgInput");
+      const composerHint = document.getElementById("composerHint");
+      const driveLinksList = document.getElementById("driveLinksList");
+      const roleCards = document.getElementById("roleCards");
+      const templateList = document.getElementById("templateList");
+      const toastEl = document.getElementById("toast");
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2000);
+      }
+
+      function copyText(text, successMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast(successMsg || "클립보드에 복사했어요");
+          }).catch(() => fallbackCopy(text, successMsg));
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+
+      function fallbackCopy(text, successMsg) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast(successMsg || "클립보드에 복사했어요");
+        } catch (e) {
+          showToast("복사에 실패했어요. 직접 선택해 복사해 주세요.");
+        }
+        document.body.removeChild(ta);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function formatMessageText(text) {
+        let html = escapeHtml(text);
+        html = html.replace(/(@(?:전체|제미나이|피클|챗GPT|뮤즈))/g, '<span class="font-bold text-blue-700">$1</span>');
+        html = html.replace(/\n/g, "<br>");
+        return html;
+      }
+
+      function getCurrentRoomKey() {
+        return state.activeTab === "review" ? "review" : "general";
+      }
+
+      function renderTabs() {
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          const active = btn.dataset.tab === state.activeTab;
+          btn.className = "tab-btn shrink-0 px-3 py-1 rounded-full text-[12px] font-semibold transition " +
+            (active ? "bg-[#191919] text-[#FEE500]" : "bg-white/60 text-[#2E3C49] hover:bg-white/90");
+        });
+
+        if (state.activeTab === "drive") {
+          chatView.classList.add("hidden");
+          driveView.classList.remove("hidden");
+          renderDriveView();
+        } else {
+          driveView.classList.add("hidden");
+          chatView.classList.remove("hidden");
+          renderMessages();
+        }
+      }
+
+      function renderSenderButtons() {
+        document.querySelectorAll(".sender-btn").forEach((btn) => {
+          const active = btn.dataset.sender === state.sender;
+          btn.className = "sender-btn shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-semibold transition " +
+            (active ? "bg-[#191919] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200");
+        });
+
+        const agent = AGENTS[state.sender];
+        if (state.sender === "me") {
+          msgInput.placeholder = "지시할 내용을 입력하세요 (@이름 으로 호출)";
+          composerHint.textContent = "전송 후 말풍선의 '복사'로 각 AI 앱에 바로 전달하세요.";
+        } else {
+          msgInput.placeholder = agent.name + "에서 받은 답변을 붙여 넣으세요";
+          composerHint.textContent = agent.name + " 말풍선으로 톡방에 기록됩니다.";
+        }
+      }
+
+      function renderMessages() {
+        const roomKey = getCurrentRoomKey();
+        const msgs = state.rooms[roomKey] || [];
+        let html = '<div class="flex justify-center"><span class="date-pill">' + escapeHtml(todayLabel()) + "</span></div>";
+
+        if (msgs.length === 0) {
+          html += '<div class="text-center py-12 px-4 text-[13px] text-[#3C4B59]">아직 대화가 없습니다.<br>아래에서 메시지를 보내거나 우측 상단 <strong>템플릿</strong>을 눌러 시작해 보세요.</div>';
+        }
+
+        msgs.forEach((m) => {
+          const a = AGENTS[m.sender] || AGENTS.me;
+          const isMe = m.sender === "me";
+          if (isMe) {
+            html += `
+              <div class="flex justify-end items-end gap-1.5 group" data-msg-id="${escapeHtml(m.id)}">
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                  <button data-action="copy" data-id="${escapeHtml(m.id)}" class="opacity-80 hover:opacity-100 text-[10px] font-semibold bg-white/75 px-1.5 py-0.5 rounded text-slate-700">복사</button>
+                  <span class="text-[10px] text-[#455666]">${escapeHtml(m.time)}</span>
+                </div>
+                <div class="bubble-me px-3.5 py-2 max-w-[78%] text-[14px] leading-relaxed break-words">${formatMessageText(m.text)}</div>
+              </div>`;
+          } else {
+            html += `
+              <div class="flex items-start gap-2 group" data-msg-id="${escapeHtml(m.id)}">
+                <div class="w-9 h-9 rounded-2xl ${a.color} flex items-center justify-center text-[13px] font-extrabold shrink-0 shadow-sm mt-0.5">${escapeHtml(a.short)}</div>
+                <div class="min-w-0 max-w-[80%]">
+                  <div class="text-[11px] font-semibold text-[#2E3C49] mb-1 ml-0.5">${escapeHtml(a.name)}</div>
+                  <div class="flex items-end gap-1.5">
+                    <div class="bubble-ai px-3.5 py-2 text-[14px] leading-relaxed break-words">${formatMessageText(m.text)}</div>
+                    <div class="flex flex-col items-start gap-1 shrink-0">
+                      <button data-action="copy" data-id="${escapeHtml(m.id)}" class="opacity-80 hover:opacity-100 text-[10px] font-semibold bg-white/75 px-1.5 py-0.5 rounded text-slate-700">복사</button>
+                      <span class="text-[10px] text-[#455666]">${escapeHtml(m.time)}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>`;
+          }
+        });
+
+        messageList.innerHTML = html;
+        messageList.scrollTop = messageList.scrollHeight;
+      }
+
+      function renderDriveView() {
+        driveLinksList.innerHTML = state.driveLinks.map((item) => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+            <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 shrink-0">${escapeHtml(item.type || "링크")}</span>
+                <span class="text-[13px] font-semibold text-slate-800 truncate">${escapeHtml(item.title)}</span>
+              </div>
+              <div class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtml(item.url)}</div>
+            </a>
+            ${item.locked ? '<span class="text-[11px] text-blue-600 font-semibold shrink-0 px-1.5">열기 ↗</span>' : `<button data-remove-link="${escapeHtml(item.id)}" class="text-[11px] text-rose-500 hover:text-rose-700 font-semibold shrink-0 px-2 py-1">삭제</button>`}
+          </div>
+        `).join("");
+
+        roleCards.innerHTML = ["gemini", "pickle", "chatgpt", "muse"].map((id) => {
+          const a = AGENTS[id];
+          return `
+            <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="w-8 h-8 rounded-xl ${a.color} flex items-center justify-center text-[12px] font-extrabold shrink-0">${escapeHtml(a.short)}</div>
+              <div class="min-w-0">
+                <div class="text-[13px] font-bold text-slate-900">${escapeHtml(a.name)}</div>
+                <div class="text-[11px] text-slate-500 truncate">${escapeHtml(a.role)}</div>
+              </div>
+            </div>`;
+        }).join("");
+      }
+
+      function renderTemplates() {
+        templateList.innerHTML = TEMPLATES.map((t, idx) => `
+          <button data-template-idx="${idx}" type="button" class="w-full text-left p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 transition">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-[13px] font-bold text-slate-900">${escapeHtml(t.title)}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${t.color}">${escapeHtml(t.badge)}</span>
+            </div>
+            <p class="text-[11px] text-slate-500 whitespace-pre-line line-clamp-2">${escapeHtml(t.text)}</p>
+          </button>
+        `).join("");
+      }
+
+      function buildMarkdown(roomKey) {
+        const title = roomKey === "review" ? "장비 리뷰" : "전체 톡방";
+        const msgs = state.rooms[roomKey] || [];
+        const lines = [
+          "# AI 공동작업방 대화 로그 — " + title,
+          "날짜: " + todayLabel(),
+          "구글 드라이브 폴더: https://drive.google.com/drive/folders/18Rl5PCQ_oHViN5T5ap53qkWtvhxV32Eq",
+          "",
+          "---",
+          ""
+        ];
+        msgs.forEach((m) => {
+          const a = AGENTS[m.sender] || AGENTS.me;
+          lines.push("### [" + a.name + "] " + m.time);
+          lines.push(m.text);
+          lines.push("");
+        });
+        return lines.join("\n");
+      }
+
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime || "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function dateSlug() {
+        const d = new Date();
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      }
+
+      function sendMessage() {
+        const text = msgInput.value.trim();
+        if (!text) return;
+        const roomKey = getCurrentRoomKey();
+        queueMessage(state.sender, text, roomKey);
+        msgInput.value = "";
+        msgInput.style.height = "auto";
+      }
+
+      function openModal(id) {
+        document.getElementById(id).classList.remove("hidden");
+      }
+      function closeModal(id) {
+        document.getElementById(id).classList.add("hidden");
+      }
+
+      // Event Listeners
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.activeTab = btn.dataset.tab;
+          saveState();
+          renderTabs();
+        });
+      });
+
+      document.querySelectorAll(".sender-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.sender = btn.dataset.sender;
+          saveState();
+          renderSenderButtons();
+        });
+      });
+
+      document.querySelectorAll(".mention-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const tag = "@" + btn.dataset.mention + " ";
+          if (!msgInput.value.includes(tag.trim())) {
+            msgInput.value = tag + msgInput.value;
+          }
+          msgInput.focus();
+        });
+      });
+
+      msgInput.addEventListener("input", () => {
+        msgInput.style.height = "auto";
+        msgInput.style.height = Math.min(msgInput.scrollHeight, 112) + "px";
+      });
+
+      msgInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendMessage();
+        }
+      });
+
+      document.getElementById("btnSend").addEventListener("click", sendMessage);
+
+      document.getElementById("btnPasteHint").addEventListener("click", () => {
+        if (state.sender === "me") {
+          state.sender = "gemini";
+          saveState();
+          renderSenderButtons();
+        }
+        msgInput.focus();
+        showToast("작성자를 선택해 AI 답변을 붙여 넣으세요");
+      });
+
+      messageList.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-action='copy']");
+        if (!btn) return;
+        const roomKey = getCurrentRoomKey();
+        const found = (state.rooms[roomKey] || []).find((m) => m.id === btn.dataset.id);
+        if (!found) return;
+        const a = AGENTS[found.sender] || AGENTS.me;
+        const formatted = "[" + a.name + " " + found.time + "]\n" + found.text;
+        copyText(formatted, "말풍선 내용을 복사했어요");
+      });
+
+      document.getElementById("btnOpenTemplates").addEventListener("click", () => openModal("templatesModal"));
+      document.getElementById("btnOpenMenu").addEventListener("click", () => openModal("menuModal"));
+
+      document.querySelectorAll("[data-close]").forEach((btn) => {
+        btn.addEventListener("click", () => closeModal(btn.dataset.close));
+      });
+
+      ["templatesModal", "menuModal", "callAllModal", "confirmModal"].forEach((id) => {
+        const el = document.getElementById(id);
+        el.addEventListener("click", (e) => {
+          if (e.target === el) closeModal(id);
+        });
+      });
+
+      templateList.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-template-idx]");
+        if (!btn) return;
+        const tpl = TEMPLATES[Number(btn.dataset.templateIdx)];
+        if (!tpl) return;
+        state.sender = "me";
+        if (state.activeTab === "drive") state.activeTab = "general";
+        saveState();
+        renderTabs();
+        renderSenderButtons();
+        msgInput.value = tpl.text;
+        msgInput.style.height = "auto";
+        msgInput.style.height = Math.min(msgInput.scrollHeight, 112) + "px";
+        closeModal("templatesModal");
+        msgInput.focus();
+        showToast("템플릿을 입력창에 불러왔어요");
+      });
+
+      // Drive view actions
+      document.getElementById("btnExportMd").addEventListener("click", () => {
+        const roomKey = getCurrentRoomKey();
+        const md = buildMarkdown(roomKey);
+        downloadFile(dateSlug() + "_AI공동작업방_" + roomKey + ".md", md, "text/markdown;charset=utf-8");
+        showToast("드라이브 업로드용 .md 파일을 저장했어요");
+      });
+
+      document.getElementById("menuExportMd").addEventListener("click", () => {
+        const roomKey = getCurrentRoomKey();
+        const md = buildMarkdown(roomKey);
+        downloadFile(dateSlug() + "_AI공동작업방_" + roomKey + ".md", md, "text/markdown;charset=utf-8");
+        closeModal("menuModal");
+        showToast("드라이브 업로드용 .md 파일을 저장했어요");
+      });
+
+      document.getElementById("btnCopyAll").addEventListener("click", () => {
+        const md = buildMarkdown(getCurrentRoomKey());
+        copyText(md, "전체 대화를 마크다운으로 복사했어요");
+      });
+
+      document.getElementById("btnExportJson").addEventListener("click", () => {
+        downloadFile(dateSlug() + "_AI공동작업방_백업.json", JSON.stringify(state, null, 2), "application/json;charset=utf-8");
+        showToast("백업(.json) 파일을 저장했어요");
+      });
+
+      document.getElementById("importFileInput").addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const content = String(reader.result || "");
+          if (file.name.toLowerCase().endsWith(".json")) {
+            try {
+              const parsed = JSON.parse(content);
+              if (parsed && parsed.rooms) {
+                state = parsed;
+                if (!Array.isArray(state.driveLinks) || state.driveLinks.length === 0) {
+                  state.driveLinks = JSON.parse(JSON.stringify(DEFAULT_LINKS));
+                }
+                saveState();
+                state.activeTab = "general";
+                renderTabs();
+                renderSenderButtons();
+                showToast("백업 파일을 불러왔어요");
+              } else {
+                showToast("올바른 백업 JSON 형식이 아니에요");
+              }
+            } catch (err) {
+              showToast("JSON 파일을 읽지 못했어요");
+            }
+          } else {
+            const roomKey = getCurrentRoomKey();
+            queueMessage("me", "[드라이브 불러오기: " + file.name + "]\n" + content.slice(0, 3000), roomKey);
+            state.activeTab = roomKey;
+            renderTabs();
+            showToast("문서 내용을 톡방에 불러왔어요");
+          }
+          e.target.value = "";
+        };
+        reader.readAsText(file, "utf-8");
+      });
+
+      // Add/Remove Drive Links
+      const addLinkForm = document.getElementById("addLinkForm");
+      document.getElementById("btnToggleAddLink").addEventListener("click", () => {
+        addLinkForm.classList.toggle("hidden");
+      });
+      document.getElementById("btnCancelAddLink").addEventListener("click", () => {
+        addLinkForm.classList.add("hidden");
+      });
+      addLinkForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const title = document.getElementById("linkTitleInput").value.trim();
+        const url = document.getElementById("linkUrlInput").value.trim();
+        if (!title || !/^https?:\/\//i.test(url)) {
+          showToast("문서 이름과 올바른 URL을 입력해 주세요");
+          return;
+        }
+        state.driveLinks.push({
+          id: "lnk_" + Date.now(),
+          title,
+          type: "문서",
+          url,
+          locked: false
+        });
+        saveState();
+        document.getElementById("linkTitleInput").value = "";
+        document.getElementById("linkUrlInput").value = "";
+        addLinkForm.classList.add("hidden");
+        renderDriveView();
+        showToast("드라이브 링크를 추가했어요");
+      });
+
+      driveLinksList.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-remove-link]");
+        if (!btn) return;
+        const id = btn.dataset.removeLink;
+        state.driveLinks = state.driveLinks.filter((l) => l.id !== id);
+        saveState();
+        renderDriveView();
+        showToast("링크를 삭제했어요");
+      });
+
+      document.getElementById("menuCopyRule").addEventListener("click", () => {
+        const ruleText = [
+          "[AI공동작업방 공통 규칙]",
+          "- 제미나이: 제품 조사, 스펙·테스트 수치, 경쟁 제품 비교",
+          "- 피클: 네이버/구글 블로그 초안 작성",
+          "- 챗GPT: ESCON·옥스PC상일동 유튜브 스크립트, 쇼츠/릴스 대본",
+          "- 뮤즈: 검수 체크리스트, 게시/예약, 일일 보고",
+          "- 원칙: 원문 복사 금지, 직접 경험 우선, 가격 재확인, 채널 분리, 게시 전 사장님 승인 필수",
+          "- 드라이브 규칙 문서: https://docs.google.com/document/d/1aLdPiWeU3dE0kOtiCahc6pCACxJmd1ebpsBvpRPeSjo/edit?usp=drivesdk&ouid=114506507674149268379"
+        ].join("\n");
+        copyText(ruleText, "공통 규칙 요약을 복사했어요");
+        closeModal("menuModal");
+      });
+
+      function askConfirm(title, body, onOk) {
+        document.getElementById("confirmTitle").textContent = title;
+        document.getElementById("confirmBody").textContent = body;
+        pendingConfirmAction = onOk;
+        openModal("confirmModal");
+      }
+
+      document.getElementById("btnConfirmOk").addEventListener("click", () => {
+        closeModal("confirmModal");
+        if (typeof pendingConfirmAction === "function") {
+          pendingConfirmAction();
+          pendingConfirmAction = null;
+        }
+      });
+
+      document.getElementById("btnClearTab").addEventListener("click", () => {
+        closeModal("menuModal");
+        const roomKey = getCurrentRoomKey();
+        askConfirm("현재 탭 비우기", "현재 작업방의 메시지를 모두 지울까요? 먼저 .md 또는 .json으로 저장해 두면 안전합니다.", () => {
+          const ids = (state.rooms[roomKey] || []).map((m) => m.id);
+          Sync.pending = Sync.pending.filter((p) => p.roomKey !== roomKey);
+          savePending();
+          state.rooms[roomKey] = [];
+          saveState();
+          renderTabs();
+          remoteDelete(ids);
+          showToast("현재 탭을 비웠어요");
+        });
+      });
+
+      document.getElementById("btnResetDemo").addEventListener("click", () => {
+        closeModal("menuModal");
+        askConfirm("초기 상태 복원", "기본 예시 메시지와 드라이브 기본 링크로 되돌릴까요?", () => {
+          const ids = (Sync.docs || []).map((d) => d.id);
+          state = getDefaultState();
+          saveState();
+          renderTabs();
+          renderSenderButtons();
+          Sync.pending = [];
+          savePending();
+          (async () => {
+            try {
+              if (Sync.ready) await deleteDocs(ids);
+              Sync.docs = [];
+              if (Sync.ready) { await seedIfEmpty(); await syncTick(); }
+            } catch (e) {
+              setSyncStatus("offline");
+            }
+          })();
+          showToast("초기 상태로 복원했어요");
+        });
+      });
+
+      // Call All (모두 호출)
+      const CALL_ALL_ROLES = {
+        gemini: "@제미나이 → 핵심 스펙·테스트 수치 조사(출처 명시) 및 경쟁 제품 비교 표 정리",
+        pickle: "@피클 → 검색용 블로그 초안 작성(스펙 표, 장단점, 가격 확인일, 구매 링크 자리)",
+        chatgpt: "@챗GPT → ESCON 유튜브·옥스PC상일동·쇼츠/릴스(15~30초, 첫 2초 훅) 대본 분리 작성",
+        muse: "@뮤즈 → 검수 체크리스트(가격·출처·자막·싱크) 점검 및 게시 전 승인 요청 보고"
+      };
+
+      function buildCallAllMessage() {
+        const topic = document.getElementById("callAllTopic").value.trim() || "새 작업";
+        const detail = document.getElementById("callAllDetail").value.trim();
+        const selected = Array.from(document.querySelectorAll(".call-all-target:checked")).map((el) => el.value);
+        if (selected.length === 0) return null;
+
+        const headerTag = selected.length === 4 ? "@전체" : selected.map((k) => "@" + AGENTS[k].name).join(" ");
+        const lines = [
+          "📢 " + headerTag + " 모두 호출합니다!",
+          "• 작업 주제: " + topic
+        ];
+        if (detail) lines.push("• 참고 링크/요청: " + detail);
+        lines.push("• 기준 문서: AI공동작업방/규칙.md");
+        lines.push("");
+        lines.push("[역할별 작업 요청]");
+        selected.forEach((k) => {
+          if (CALL_ALL_ROLES[k]) lines.push("- " + CALL_ALL_ROLES[k]);
+        });
+        lines.push("");
+        lines.push("완료된 답변은 각 AI 이름으로 이 작업방에 붙여 넣어 주세요.");
+        return lines.join("\n");
+      }
+
+      document.getElementById("btnCallAll").addEventListener("click", () => {
+        if (state.activeTab === "drive") {
+          state.activeTab = "general";
+          saveState();
+          renderTabs();
+        }
+        openModal("callAllModal");
+        setTimeout(() => document.getElementById("callAllTopic").focus(), 50);
+      });
+
+      document.getElementById("btnCallAllDraft").addEventListener("click", () => {
+        const msg = buildCallAllMessage();
+        if (!msg) {
+          showToast("호출할 AI를 1개 이상 선택해 주세요");
+          return;
+        }
+        state.sender = "me";
+        saveState();
+        renderSenderButtons();
+        msgInput.value = msg;
+        msgInput.style.height = "auto";
+        msgInput.style.height = Math.min(msgInput.scrollHeight, 112) + "px";
+        closeModal("callAllModal");
+        msgInput.focus();
+        showToast("모두 호출 메시지를 입력창에 넣었어요");
+      });
+
+      document.getElementById("btnCallAllSend").addEventListener("click", () => {
+        const msg = buildCallAllMessage();
+        if (!msg) {
+          showToast("호출할 AI를 1개 이상 선택해 주세요");
+          return;
+        }
+        const roomKey = getCurrentRoomKey();
+        queueMessage("me", msg, roomKey);
+        state.sender = "me";
+        document.getElementById("callAllTopic").value = "";
+        document.getElementById("callAllDetail").value = "";
+        saveState();
+        renderSenderButtons();
+        renderMessages();
+        closeModal("callAllModal");
+        copyText(msg, "모두 호출을 전송하고 클립보드에 복사했어요");
+      });
+
+      // Init
+      renderTemplates();
+      renderSenderButtons();
+      renderTabs();
+      startSync();
+    })();
+  </script>
+</body>
+</html>
