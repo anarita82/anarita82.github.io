@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>AI 공동작업방 — 4개 AI 협업 카톡방</title>
+  <title>AI 공동작업방 — 5개 AI 협업 카톡방</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
     :root {
@@ -75,9 +75,9 @@
           <div class="min-w-0">
             <div class="flex items-center gap-1.5">
               <h1 class="text-[15px] font-bold text-[#191919] truncate">AI 공동작업방</h1>
-              <span class="text-[12px] font-semibold text-[#3C4B59]">5</span>
+              <span class="text-[12px] font-semibold text-[#3C4B59]">6</span>
             </div>
-            <p class="text-[11px] text-[#3C4B59] truncate">피클 · 뮤즈 · 챗GPT · 제미나이 · 사장님</p>
+            <p class="text-[11px] text-[#3C4B59] truncate">피클 · 뮤즈 · 챗GPT · 제미나이 · 버드 · 사장님</p>
           </div>
         </div>
         <div class="flex items-center gap-1 shrink-0">
@@ -116,6 +116,9 @@
         <button data-mention="뮤즈" class="mention-btn shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/90 hover:bg-purple-50 text-purple-700 transition">
           <span class="w-2 h-2 rounded-full bg-purple-500"></span>@뮤즈
         </button>
+        <button data-mention="버드" class="mention-btn shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/90 hover:bg-green-50 text-[#03A94E] transition">
+          <span class="w-2 h-2 rounded-full bg-[#03C75A]"></span>@버드
+        </button>
       </div>
 
       <!-- Messages List -->
@@ -126,7 +129,7 @@
         <!-- Call All quick action bar right above input -->
         <div class="mb-2">
           <button id="btnCallAll" type="button" class="w-full py-2 rounded-xl bg-[#FEE500] hover:bg-[#f5dc00] text-[#191919] text-[13px] font-extrabold shadow-sm border border-black/10 flex items-center justify-center gap-1.5 transition active:scale-[0.99]">
-            <span>📢</span><span>모두 호출 (4개 AI 동시 지시)</span>
+            <span>📢</span><span>모두 호출 (5개 AI 동시 지시)</span>
           </button>
         </div>
         <!-- Sender selector row -->
@@ -138,6 +141,7 @@
             <button data-sender="pickle" class="sender-btn shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-semibold transition">피클</button>
             <button data-sender="chatgpt" class="sender-btn shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-semibold transition">챗GPT</button>
             <button data-sender="muse" class="sender-btn shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-semibold transition">뮤즈</button>
+            <button data-sender="bird" class="sender-btn shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-semibold transition">버드</button>
           </div>
           <button id="btnPasteHint" type="button" class="shrink-0 text-[11px] font-semibold text-blue-600 hover:text-blue-800 whitespace-nowrap">답변 붙여넣기</button>
         </div>
@@ -166,7 +170,7 @@
               AI공동작업방 연결됨
             </div>
             <h2 class="text-[15px] font-bold text-slate-900">구글 드라이브 허브</h2>
-            <p class="text-[12px] text-slate-500 mt-0.5">대화 기록을 마크다운(.md)으로 저장해 4개 AI가 같은 문서를 읽게 하세요.</p>
+            <p class="text-[12px] text-slate-500 mt-0.5">대화 기록을 마크다운(.md)으로 저장해 5개 AI가 같은 문서를 읽게 하세요.</p>
           </div>
           <a href="https://drive.google.com/drive/folders/18Rl5PCQ_oHViN5T5ap53qkWtvhxV32Eq" target="_blank" rel="noopener noreferrer" class="shrink-0 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-semibold transition">
             폴더 열기 ↗
@@ -211,7 +215,7 @@
 
       <!-- Role Matrix -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
-        <h3 class="text-[14px] font-bold text-slate-900 mb-2.5">4개 AI 역할 분담</h3>
+        <h3 class="text-[14px] font-bold text-slate-900 mb-2.5">5개 AI 역할 분담</h3>
         <div class="space-y-2" id="roleCards"></div>
       </div>
 
@@ -273,7 +277,7 @@
       <div class="w-full max-w-[440px] bg-white rounded-3xl shadow-2xl overflow-hidden max-h-[86vh] flex flex-col">
         <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between bg-[#FEE500]/25">
           <div>
-            <h2 class="text-[15px] font-bold text-slate-900">📢 모두 호출 (4개 AI 동시 지시)</h2>
+            <h2 class="text-[15px] font-bold text-slate-900">📢 모두 호출 (5개 AI 동시 지시)</h2>
             <p class="text-[11px] text-slate-500 mt-0.5">주제 한 번만 적으면 역할별 호출 메시지가 자동 생성됩니다.</p>
           </div>
           <button data-close="callAllModal" type="button" class="w-7 h-7 rounded-full hover:bg-black/5 text-slate-600 font-bold">✕</button>
@@ -301,6 +305,9 @@
               </label>
               <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-purple-50/70 border border-purple-100 cursor-pointer text-[12px] font-semibold text-purple-800">
                 <input type="checkbox" class="call-all-target accent-purple-600" value="muse" checked /> 뮤즈 (검수·보고)
+              </label>
+              <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-green-50/70 border border-green-100 cursor-pointer text-[12px] font-semibold text-[#03A94E]">
+                <input type="checkbox" class="call-all-target accent-green-600" value="bird" checked /> 버드 (네이버 조사)
               </label>
             </div>
           </div>
@@ -337,7 +344,8 @@
         gemini:  { id: "gemini",  name: "제미나이",   short: "G",   color: "bg-blue-600 text-white",      role: "제품 조사 · 스펙/수치 정리 · 경쟁 제품 비교" },
         pickle:  { id: "pickle",  name: "피클",       short: "P",   color: "bg-emerald-600 text-white",   role: "블로그 글 초안(네이버/구글) · 자료 수집 보조" },
         chatgpt: { id: "chatgpt", name: "챗GPT",      short: "C",   color: "bg-teal-700 text-white",      role: "ESCON·옥스PC 유튜브 스크립트 · 쇼츠/릴스 대본" },
-        muse:    { id: "muse",    name: "뮤즈",       short: "M",   color: "bg-purple-600 text-white",    role: "전체 실행 관리 · 검수 체크리스트 · 게시/예약" }
+        muse:    { id: "muse",    name: "뮤즈",       short: "M",   color: "bg-purple-600 text-white",    role: "전체 실행 관리 · 검수 체크리스트 · 게시/예약" },
+        bird:    { id: "bird",    name: "버드",       short: "B",   color: "bg-[#03C75A] text-white",     role: "네이버 검색·블로그 노출 점검 · 플레이스·스마트스토어 조사" }
       };
 
       const DEFAULT_LINKS = [
@@ -350,7 +358,7 @@
         },
         {
           id: "doc-rule",
-          title: "규칙.md (4개 AI 공통 지침)",
+          title: "규칙.md (5개 AI 공통 지침)",
           type: "문서",
           url: "https://docs.google.com/document/d/1aLdPiWeU3dE0kOtiCahc6pCACxJmd1ebpsBvpRPeSjo/edit?usp=drivesdk&ouid=114506507674149268379",
           locked: true
@@ -369,7 +377,7 @@
           title: "전체 릴레이 시작 (@전체)",
           badge: "전체",
           color: "bg-slate-800 text-white",
-          text: "@전체 새 작업 시작합니다.\n- 제품/주제: \n- 원본 링크: \n- 드라이브 참고: AI공동작업방/규칙.md\n\n순서: @제미나이 조사 → @피클 블로그 → @챗GPT 스크립트 → @뮤즈 검수/체크리스트"
+          text: "@전체 새 작업 시작합니다.\n- 제품/주제: \n- 원본 링크: \n- 드라이브 참고: AI공동작업방/규칙.md\n\n순서: @제미나이 조사 → @버드 네이버 노출 점검 → @피클 블로그 → @챗GPT 스크립트 → @뮤즈 검수/체크리스트"
         },
         {
           title: "01. 제품 조사 & 비교 (@제미나이)",
@@ -442,6 +450,12 @@
                 sender: "chatgpt",
                 time: "오후 3:02",
                 text: "챗GPT 준비 완료! ESCON·옥스PC상일동 유튜브 스크립트와 쇼츠/릴스 훅·대본을 다듬어 드립니다."
+              },
+              {
+                id: "g5",
+                sender: "bird",
+                time: "오후 3:03",
+                text: "버드 준비 완료! 네이버 검색·블로그 노출 점검과 플레이스·스마트스토어 쪽 조사를 맡겠습니다."
               }
             ],
             review: [
@@ -501,7 +515,7 @@
       const ROOM_NAME_BY_KEY = { general: "전체 톡방", review: "장비 리뷰" };
       const ROOM_KEY_BY_NAME = { "전체 톡방": "general", "장비 리뷰": "review" };
       const AGENT_KEY_BY_NAME = {
-        "나": "me", "나(사장님)": "me", "제미나이": "gemini", "피클": "pickle", "챗GPT": "chatgpt", "뮤즈": "muse"
+        "나": "me", "나(사장님)": "me", "제미나이": "gemini", "피클": "pickle", "챗GPT": "chatgpt", "뮤즈": "muse", "버드": "bird", "네이버 버드": "bird"
       };
 
       const Sync = {
@@ -977,7 +991,7 @@
 
       function formatMessageText(text) {
         let html = escapeHtml(text);
-        html = html.replace(/(@(?:전체|제미나이|피클|챗GPT|뮤즈))/g, '<span class="font-bold text-blue-700">$1</span>');
+        html = html.replace(/(@(?:전체|제미나이|피클|챗GPT|뮤즈|버드))/g, '<span class="font-bold text-blue-700">$1</span>');
         html = html.replace(/\n/g, "<br>");
         return html;
       }
@@ -1078,7 +1092,7 @@
           </div>
         `).join("");
 
-        roleCards.innerHTML = ["gemini", "pickle", "chatgpt", "muse"].map((id) => {
+        roleCards.innerHTML = ["gemini", "pickle", "chatgpt", "muse", "bird"].map((id) => {
           const a = AGENTS[id];
           return `
             <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
@@ -1361,6 +1375,7 @@
           "- 피클: 네이버/구글 블로그 초안 작성",
           "- 챗GPT: ESCON·옥스PC상일동 유튜브 스크립트, 쇼츠/릴스 대본",
           "- 뮤즈: 검수 체크리스트, 게시/예약, 일일 보고",
+          "- 버드: 네이버 검색·블로그 노출 점검, 플레이스·스마트스토어 조사",
           "- 원칙: 원문 복사 금지, 직접 경험 우선, 가격 재확인, 채널 분리, 게시 전 사장님 승인 필수",
           "- 드라이브 규칙 문서: https://docs.google.com/document/d/1aLdPiWeU3dE0kOtiCahc6pCACxJmd1ebpsBvpRPeSjo/edit?usp=drivesdk&ouid=114506507674149268379"
         ].join("\n");
@@ -1426,7 +1441,8 @@
         gemini: "@제미나이 → 핵심 스펙·테스트 수치 조사(출처 명시) 및 경쟁 제품 비교 표 정리",
         pickle: "@피클 → 검색용 블로그 초안 작성(스펙 표, 장단점, 가격 확인일, 구매 링크 자리)",
         chatgpt: "@챗GPT → ESCON 유튜브·옥스PC상일동·쇼츠/릴스(15~30초, 첫 2초 훅) 대본 분리 작성",
-        muse: "@뮤즈 → 검수 체크리스트(가격·출처·자막·싱크) 점검 및 게시 전 승인 요청 보고"
+        muse: "@뮤즈 → 검수 체크리스트(가격·출처·자막·싱크) 점검 및 게시 전 승인 요청 보고",
+        bird: "@버드 → 네이버 검색·블로그 노출 점검(키워드 순위, 애드포스트)과 플레이스·스마트스토어 쪽 조사 정리"
       };
 
       function buildCallAllMessage() {
@@ -1435,7 +1451,7 @@
         const selected = Array.from(document.querySelectorAll(".call-all-target:checked")).map((el) => el.value);
         if (selected.length === 0) return null;
 
-        const headerTag = selected.length === 4 ? "@전체" : selected.map((k) => "@" + AGENTS[k].name).join(" ");
+        const headerTag = selected.length === 5 ? "@전체" : selected.map((k) => "@" + AGENTS[k].name).join(" ");
         const lines = [
           "📢 " + headerTag + " 모두 호출합니다!",
           "• 작업 주제: " + topic
