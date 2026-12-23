@@ -1,0 +1,361 @@
+/* =====================================================================
+   📱 모바일 UI 다듬기 — 마지막에 불러오는 보정 스타일 (2026-11-17)
+   styles.css / extra.css 뒤에 적용됩니다.
+   ===================================================================== */
+
+/* ---------- 상단 탭 줄 ---------- */
+.mode-tabs-row { align-items: center; gap: 6px; margin-top: 8px; }
+.mode-tabs-row .mode-tabs { padding: 2px; gap: 4px; }
+.mode-tabs-row .mode-tab {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 8px 6px;
+  min-height: 38px;
+  letter-spacing: -.4px;
+}
+.mode-tabs-row .mode-tab-add {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 21px;
+  line-height: 1;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- 달력: 오늘·선택·주말 구분 ---------- */
+.day--today:not(.day--selected) .day__num {
+  background: #4f46e5;
+  color: #fff;
+}
+.day--today:not(.day--selected) { background: #f5f4ff; }
+
+/* ---------- 선택일 카드 ---------- */
+.day-head__right { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+
+/* ---------- 날짜 바텀시트 ---------- */
+.sheet-item .sheet-row { min-height: 46px; }
+.day-sheet .sheet-actions--sticky { position: static; }
+
+/* ---------- 일정 상세 ---------- */
+.sheet-detail__actions .btn-small { min-height: 40px; }
+
+/* 설정 시트 안의 알림 켜기 줄 */
+#notifyBtn.set-row {
+  justify-content: center;
+  font-size: 13.5px;
+  color: #4338ca;
+  background: #f6f6ff;
+  border-color: #dcd9fb;
+}
+#notifyBtn.set-row.is-on { color: #0f766e; background: #ecfdf8; border-color: #ccfbf1; }
+
+/* 오늘(선택 전) 날짜 숫자가 선택 칸에서도 또렷하게 */
+.day--selected.day--today .day__num { background: rgba(255, 255, 255, .26); }
+
+/* ---------- 화면에 더 많이 담기게: 여백 미세 조정 ---------- */
+.app-bar { padding-top: calc(8px + env(safe-area-inset-top)); padding-bottom: 9px; }
+.app-bar__row--sub { margin-top: 6px; }
+.member-filter { padding-bottom: 6px; }
+.chip { min-height: 36px; padding: 7px 11px; }
+.calendar { padding: 10px 8px 4px; }
+.cal-title strong { font-size: 18.5px; }
+.day { min-height: 58px; padding: 4px 1px 3px; }
+.day__num { font-size: 15.5px; line-height: 19px; }
+.cal-legend { margin-top: 5px; padding-top: 5px; }
+
+/* FAB은 오른쪽 아래로 — 내용을 가리지 않게 */
+.fab {
+  left: auto;
+  right: 14px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: none;
+  padding: 14px 20px;
+  font-size: 15px;
+}
+.fab:active { transform: scale(.97); }
+
+.day__evs { gap: 1px; }
+
+/* ---------- ✨ 제목에 맞춘 이모티콘 (일정 추가·수정 모달) ---------- */
+.field .title-row { display: flex; align-items: center; gap: 8px; }
+.field .title-row input[type="text"] { flex: 1 1 auto; min-width: 0; }
+.title-emoji {
+  flex: 0 0 auto;
+  width: 46px; height: 46px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid #e3e5ec; border-radius: 13px;
+  background: #f4f5fb; cursor: pointer;
+  font-size: 23px; line-height: 1;
+  transition: border-color .15s ease, background .15s ease, transform .1s ease;
+}
+.title-emoji:active { transform: scale(.94); }
+.title-emoji.is-open { border-color: #a5a3f5; background: #eef0ff; }
+.title-emoji.is-manual { background: #fff7e6; border-color: #fde3a7; }
+.title-emoji__hint { margin-top: 6px !important; }
+.title-emoji__hint.is-auto { color: #4d47c9; }
+
+.emoji-picker {
+  margin-top: 8px; padding: 10px;
+  border: 1px solid #e3e5ec; border-radius: 14px;
+  background: #fbfbfd;
+}
+.emoji-picker__head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin-bottom: 8px;
+}
+.emoji-picker__title { font-size: 12px; font-weight: 800; color: #4b5160; }
+.emoji-picker__auto {
+  border: 0; border-radius: 999px; padding: 6px 10px;
+  background: #eef0ff; color: #3730a3;
+  font: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer;
+}
+.emoji-picker__auto:active { transform: scale(.97); }
+.emoji-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.emoji-cell {
+  border: 1px solid transparent; border-radius: 10px;
+  background: #fff; padding: 6px 0;
+  font-size: 19px; line-height: 1.15; cursor: pointer;
+}
+.emoji-cell.is-on { border-color: #4f46e5; background: #eef0ff; }
+.emoji-cell.is-recent { background: #fff8ec; }
+.emoji-cell.is-recent.is-on { background: #eef0ff; }
+.emoji-custom { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.emoji-custom input {
+  flex: 1 1 auto; min-width: 0;
+  border: 1px solid #e3e5ec; border-radius: 10px;
+  background: #fff; padding: 8px 10px; font-size: 14px; outline: none;
+}
+.emoji-custom input:focus { border-color: #a5a3f5; box-shadow: 0 0 0 3px rgba(79, 70, 229, .12); }
+.emoji-custom .btn-ghost { flex: 0 0 auto; }
+
+/* 칸이 아주 좁은 폰에서는 이모티콘 칸을 여섯 줄로 나눠 누르기 쉽게 */
+@media (max-width: 359px) {
+  .emoji-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+/* ---------- 🏥 검진·예방접종 완료 체크 · 진행률 · 바로가기 (v1.1.0) ---------- */
+.vac-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
+.vac-shortcut {
+  flex: 1 1 45%; min-width: 0;
+  border: 1px solid #dbe2f0; border-radius: 11px; padding: 9px 8px;
+  background: #f7f9ff; color: #2f3a56; font: inherit; font-size: 11.5px; font-weight: 800;
+  cursor: pointer; text-align: center;
+}
+.vac-shortcut:active { transform: scale(.98); background: #eef2ff; }
+
+.vac-progress {
+  margin: 4px 0 10px; padding: 9px 10px;
+  border: 1px solid #e3e6f0; border-radius: 13px; background: #fafbff;
+}
+.vac-progress__head { font-size: 11.5px; font-weight: 800; color: #4b5160; margin-bottom: 6px; }
+.vac-progress__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.vac-progress__btn {
+  width: 100%; display: flex; align-items: center; gap: 6px;
+  border: 1px solid transparent; border-radius: 9px; padding: 5px 6px;
+  background: #fff; font: inherit; cursor: pointer; text-align: left;
+}
+.vac-progress__btn.is-on { border-color: #a5a3f5; background: #eef0ff; }
+.vac-progress__dot { width: 9px; height: 9px; border-radius: 50%; background: #94a3b8; flex: 0 0 auto; }
+.vac-progress__name { font-size: 12px; font-weight: 800; color: #262c38; flex: 0 0 auto; min-width: 44px; }
+.vac-progress__bar {
+  flex: 1 1 auto; height: 7px; border-radius: 999px; background: #e8ebf3; overflow: hidden; min-width: 40px;
+}
+.vac-progress__bar i { display: block; height: 100%; background: #16a34a; border-radius: 999px; }
+.vac-progress__num { font-size: 10.5px; font-weight: 800; color: #4f6a86; flex: 0 0 auto; }
+.vac-progress__none { font-size: 10.5px; color: #9aa1ad; margin-left: auto; }
+
+.vac-badge--done { background: #dcfce7; color: #15803d; }
+.vac-item.is-done { border-color: #bfe3d0; background: #f4fcf7; }
+.vac-done {
+  margin: 6px 0 0; padding: 6px 8px 6px 26px;
+  border-top: 1px dashed #e6e9f1;
+}
+.vac-done__ck {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 800; color: #15803d; cursor: pointer;
+}
+.vac-done__check { width: 17px; height: 17px; accent-color: #16a34a; }
+.vac-done__detail { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.vac-done__field { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; color: #6b7280; }
+.vac-done__date {
+  padding: 4px 6px; border: 1px solid #e3e6f0; border-radius: 8px;
+  font-family: inherit; font-size: 12px; color: #3b4250; background: #fff;
+}
+.vac-done__memo {
+  flex: 1 1 120px; min-width: 0;
+  padding: 5px 8px; border: 1px solid #e3e6f0; border-radius: 8px;
+  font-family: inherit; font-size: 12px; color: #3b4250; background: #fff;
+}
+.vac-done__date:focus, .vac-done__memo:focus { outline: none; border-color: #a5b4fc; box-shadow: 0 0 0 3px #e0e7ff; }
+
+/* ---------- 🏫 나이스(NEIS) 학사일정 (v1.1.0) ---------- */
+.neis-sheet { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.neis-lead { margin: 0 0 10px; font-size: 12px; line-height: 1.55; color: #5b6273; }
+.neis-block {
+  margin-bottom: 12px; padding: 10px 10px 12px;
+  border: 1px solid #e6e8f0; border-radius: 14px; background: #fbfbfe;
+}
+.neis-block h3 { margin: 0 0 8px; font-size: 13px; font-weight: 800; color: #2f3545; }
+.neis-search-row { display: flex; gap: 6px; margin-bottom: 6px; }
+.neis-search-row select {
+  flex: 0 0 34%; min-width: 0;
+  padding: 9px 6px; border: 1px solid #d9dce8; border-radius: 10px;
+  font-family: inherit; font-size: 12px; background: #fff; color: #303647;
+}
+.neis-search-row input {
+  flex: 1 1 auto; min-width: 0;
+  padding: 9px 10px; border: 1px solid #d9dce8; border-radius: 10px;
+  font-family: inherit; font-size: 13px; background: #fff;
+}
+.neis-search-btn { width: 100%; padding: 10px 12px; font-size: 13px; }
+.neis-status { margin: 8px 0 0; font-size: 11.5px; font-weight: 700; line-height: 1.5; color: #4b5160; white-space: pre-line; }
+.neis-status.is-ok { color: #15803d; }
+.neis-status.is-warn { color: #b45309; }
+.neis-status.is-err { color: #b91c1c; }
+.neis-results { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.neis-result {
+  width: 100%; display: flex; flex-direction: column; gap: 2px;
+  padding: 9px 10px; border: 1px solid #dfe3ee; border-radius: 11px;
+  background: #fff; text-align: left; font: inherit; cursor: pointer;
+}
+.neis-result:active { background: #eef2ff; }
+.neis-result__name { font-size: 13.5px; font-weight: 800; color: #1f2937; }
+.neis-result__meta { font-size: 10.5px; color: #7a8194; }
+.neis-picked { margin: 0 0 8px; display: flex; flex-direction: column; gap: 2px; }
+.neis-picked b { font-size: 14px; color: #1f2937; }
+.neis-picked span { font-size: 10.5px; color: #7a8194; }
+.neis-field-label { margin: 8px 0 4px; font-size: 11px; font-weight: 800; color: #6b7280; }
+.neis-kids { display: flex; flex-wrap: wrap; gap: 6px; }
+.neis-kid { font-size: 12px; }
+.neis-colors, .neis-icons { display: flex; flex-wrap: wrap; gap: 6px; }
+.neis-color {
+  width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent;
+  cursor: pointer; padding: 0;
+}
+.neis-color.is-on { border-color: #1f2937; box-shadow: 0 0 0 2px #fff inset; }
+.neis-icon {
+  width: 34px; height: 34px; border-radius: 10px; border: 1px solid #e1e5f0;
+  background: #fff; font-size: 18px; line-height: 1; cursor: pointer; padding: 0;
+}
+.neis-icon.is-on { border-color: #4f46e5; background: #eef0ff; }
+.neis-period { display: flex; gap: 6px; margin: 10px 0 6px; }
+.neis-period select {
+  flex: 1 1 50%; min-width: 0;
+  padding: 9px 6px; border: 1px solid #d9dce8; border-radius: 10px;
+  font-family: inherit; font-size: 12px; background: #fff; color: #303647;
+}
+.neis-preview {
+  list-style: none; margin: 8px 0 8px; padding: 0; display: grid; gap: 4px;
+  max-height: 260px; overflow-y: auto;
+}
+.neis-item { border: 1px solid #e3e6f0; border-radius: 10px; background: #fff; }
+.neis-item__main { display: flex; gap: 8px; align-items: flex-start; padding: 7px 8px; cursor: pointer; }
+.neis-item__ck { margin: 2px 0 0; width: 17px; height: 17px; flex: 0 0 auto; accent-color: #4f46e5; }
+.neis-item__body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.neis-item__date { font-size: 10.5px; font-weight: 800; color: #4f6a86; }
+.neis-item__title { font-size: 13px; font-weight: 800; color: #262c38; }
+.neis-item__content { font-size: 10.5px; color: #7d8494; line-height: 1.4; }
+.neis-import-btn { width: 100%; padding: 11px 12px; font-size: 13.5px; }
+.neis-empty { margin: 2px 0; font-size: 11.5px; color: #8b93a2; }
+.neis-school-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.neis-school { border: 1px solid #e3e6f0; border-radius: 12px; background: #fff; padding: 8px 10px; }
+.neis-school__head { display: flex; align-items: center; gap: 8px; }
+.neis-school__badge {
+  flex: 0 0 auto; width: 32px; height: 32px; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 17px;
+}
+.neis-school__info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.neis-school__name { font-size: 13px; font-weight: 800; color: #1f2937; }
+.neis-school__meta { font-size: 10.5px; color: #7a8194; }
+.neis-school__acts { display: flex; gap: 6px; margin-top: 7px; }
+.neis-school__status { margin: 6px 0 0; font-size: 11px; font-weight: 700; line-height: 1.45; color: #4b5160; }
+.neis-keyrow { display: flex; gap: 6px; }
+.neis-keyrow input {
+  flex: 1 1 auto; min-width: 0;
+  padding: 9px 10px; border: 1px solid #d9dce8; border-radius: 10px;
+  font-family: inherit; font-size: 12.5px; background: #fff;
+}
+.neis-keystate { margin: 7px 0 4px; font-size: 11px; font-weight: 800; color: #b45309; }
+.neis-keystate.is-on { color: #15803d; }
+
+/* ---------- 🎉 다가오는 생일·기념일·제사 D-day 배지 ---------- */
+.anniv-card { padding-bottom: 10px; }
+.anniv-list {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.anniv {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border: 1px solid #f1dbe6; border-radius: 12px;
+  background: #fff7fb; cursor: pointer;
+}
+.anniv:active { background: #ffeef6; }
+.anniv__badge {
+  flex: 0 0 auto; min-width: 56px; text-align: center;
+  padding: 6px 8px; border-radius: 10px;
+  background: #ec4899; color: #fff;
+  font-size: 13px; font-weight: 900; letter-spacing: -.3px;
+  font-variant-numeric: tabular-nums;
+}
+.anniv__badge.is-soon { background: #f97316; }
+.anniv__badge.is-today { background: #e11d48; box-shadow: 0 0 0 3px #fecdd3; }
+.anniv__body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.anniv__title { font-size: 13.5px; font-weight: 800; color: #2b3040; }
+.anniv__date { font-size: 11.5px; font-weight: 700; color: #6b7280; }
+.anniv__sub { font-size: 10.5px; font-weight: 700; color: #a855f7; }
+.anniv-note { margin-top: 7px !important; }
+
+/* 일정 목록 '👤 담당' 표시 */
+.event__who { font-size: 10.5px; font-weight: 800; color: #4f46e5; }
+
+/* ---------- 📥📤 .ics 가져오기·내보내기 ---------- */
+.ics-block {
+  margin-bottom: 12px; padding: 10px 12px;
+  border: 1px solid #e6e9f0; border-radius: 14px; background: #fbfbfd;
+}
+.ics-block h3 { margin: 0 0 6px; font-size: 13.5px; font-weight: 800; color: #2b3040; }
+.ics-file-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 40px; margin-top: 4px; cursor: pointer;
+}
+.ics-status { margin: 8px 0 0; font-size: 11.5px; font-weight: 700; line-height: 1.5; color: #4b5160; }
+.ics-status.is-ok { color: #15803d; }
+.ics-status.is-warn { color: #b45309; }
+.ics-status.is-err { color: #b91c1c; }
+.ics-preview { margin-top: 8px; }
+.ics-count { margin: 0 0 6px; font-size: 12px; font-weight: 800; color: #2b3040; }
+.ics-list {
+  list-style: none; margin: 0 0 8px; padding: 0;
+  max-height: 230px; overflow-y: auto;
+  display: grid; gap: 4px; -webkit-overflow-scrolling: touch;
+}
+.ics-item {
+  display: flex; gap: 8px; align-items: center;
+  padding: 6px 8px; border: 1px solid #e3e6f0; border-radius: 9px; background: #fff;
+}
+.ics-item__date {
+  flex: 0 0 auto; min-width: 64px;
+  font-size: 10.5px; font-weight: 800; color: #4f6a86;
+  font-variant-numeric: tabular-nums;
+}
+.ics-item__title {
+  font-size: 12px; font-weight: 700; color: #262c38;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ics-more { font-size: 11px; color: #7a8194; padding: 2px 4px; }
+
+/* ---------- 🔑 나이스 무료 인증키 안내 ---------- */
+.neis-keylead { margin: 0 0 8px; font-size: 12px; line-height: 1.55; color: #3f4658; }
+.neis-keylead b { color: #15803d; }
+.neis-keylink-btn {
+  width: 100%; margin: 4px 0 6px; padding: 10px 12px;
+  border: 1px solid #bfdbfe; border-radius: 12px;
+  background: #eff6ff; color: #1d4ed8;
+  font-family: inherit; font-size: 12.5px; font-weight: 800;
+  cursor: pointer; text-align: center;
+}
+.neis-keylink-btn:active { background: #dbeafe; }

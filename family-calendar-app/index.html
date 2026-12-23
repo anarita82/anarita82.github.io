@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<!-- 🔒 콘텐츠 보안 정책(CSP): 허용한 출처의 스크립트(우리 사이트 + Firebase)만 실행하고,
+     외부 프레임·플러그인 삽입을 막습니다. 인라인 <script>·onclick 속성은 쓰지 않습니다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; font-src 'self'; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com https://*.firebaseio.com wss://*.firebaseio.com https://open.neis.go.kr; frame-src https://*.firebaseapp.com https://accounts.google.com; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>우리 가족 달력</title>
+<meta name="description" content="가족이 함께 쓰는 음력 지원 가족 달력 · 생일·기념일 D-day · 반복 일정 · .ics 가져오기/내보내기" />
+<meta name="theme-color" content="#4f46e5" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icon-192.png" type="image/png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="가족 달력" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<link rel="stylesheet" href="styles.css?v=20261224r1" />
+<link rel="stylesheet" href="extra.css?v=20261224r1" />
+<link rel="stylesheet" href="polish.css?v=20261224r1" />
+<link rel="stylesheet" href="notice.css?v=20261224r1" />
+</head>
+<body>
+<div class="app">
+  <header class="app-bar">
+    <div class="app-bar__row app-bar__row--top">
+      <h1 class="app-bar__title" id="appTitle">📅 우리 가족 달력</h1>
+      <span class="app-bar__status app-bar__status--pending" id="statusPill">연결 중</span>
+      <button class="app-bar__gear" id="gearBtn" type="button" aria-label="설정" title="설정">⚙️</button>
+    </div>
+    <div class="mode-tabs-row" id="modeTabs">
+      <div class="mode-tabs">
+        <button type="button" class="mode-tab is-active" id="tabFamily">👨‍👩‍👧‍👦 가족</button>
+        <span id="calTabs" style="display:contents"></span>
+      </div>
+      <button type="button" class="mode-tab-add" id="tabAddCal" aria-label="캘린더 추가" title="캘린더 추가">＋</button>
+    </div>
+    <div class="app-bar__row app-bar__row--sub" id="familySubRow">
+      <button class="profile-badge" id="profileBtn" type="button">
+        <span class="profile-badge__dot" id="profileDot"></span>
+        <span id="profileName">사용자 선택</span>
+        <span class="profile-badge__role" id="profileRole" hidden></span>
+      </button>
+      <button class="approve-pill" id="approveBtn" type="button" hidden>🔔 승인 대기 <b id="approveCount">0</b>건</button>
+    </div>
+    <p class="app-bar__note" id="appBarNote" hidden>가족 방에 연결하는 중…</p>
+  </header>
+
+  <div id="familyView">
+    <nav class="member-filter" id="memberFilter" aria-label="가족 구성원 필터"></nav>
+
+    <main class="content">
+      <!-- 📢 공지 배너 — 공지가 있으면 제목·요약 1~2줄, 없으면 쓸 수 있는 사람에게만 '+ 공지 쓰기' -->
+      <section class="notice-banner" id="familyNoticeBanner" aria-label="공지" hidden></section>
+
+      <!-- 🎉 다가오는 생일·기념일·제사 D-day 요약 배지 -->
+      <section class="card anniv-card" id="annivCard" hidden aria-label="다가오는 생일·기념일·제사">
+        <div class="card-head">
+          <h2>🎉 다가오는 기념일</h2>
+          <span class="card-head__hint">생일 · 기념일 · 제사</span>
+        </div>
+        <ul class="anniv-list" id="annivList"></ul>
+        <p class="field-hint anniv-note" id="annivNote" hidden></p>
+      </section>
+
+      <section class="card calendar" aria-label="월간 달력">
+        <div class="cal-head">
+          <div class="cal-head__side">
+            <button class="btn-today" id="todayBtn" type="button">오늘</button>
+          </div>
+          <div class="cal-title">
+            <strong id="calTitle">2026년 11월</strong>
+            <span id="calSub" class="cal-sub">음력 10월</span>
+          </div>
+          <div class="cal-head__side">
+            <button class="cal-nav" id="prevMonth" type="button" aria-label="이전 달">‹</button>
+            <button class="cal-nav" id="nextMonth" type="button" aria-label="다음 달">›</button>
+          </div>
+        </div>
+        <div class="weekdays" aria-hidden="true">
+          <span class="wd wd--sun">일</span><span class="wd">월</span><span class="wd">화</span>
+          <span class="wd">수</span><span class="wd">목</span><span class="wd">금</span><span class="wd wd--sat">토</span>
+        </div>
+        <div class="grid" id="grid"></div>
+        <div class="cal-legend" id="legend" aria-hidden="true"></div>
+      </section>
+
+      <section class="card day-card" id="dayCard" aria-live="polite"></section>
+
+      <section class="card dday-card">
+        <div class="card-head">
+          <h2>⏰ 다가오는 일정</h2>
+          <span class="card-head__hint">오늘부터 1년</span>
+        </div>
+        <ul class="dday-list" id="ddayList"></ul>
+        <button type="button" class="fold-more" id="ddayMoreBtn" hidden>더 보기</button>
+      </section>
+
+      <section class="card kakao-card">
+        <div class="card-head">
+          <h2>💬 카톡 요약</h2>
+          <span class="card-head__hint">붙여넣기만 하면 돼요</span>
+        </div>
+        <div class="kakao-actions">
+          <button type="button" class="btn-primary btn-small" id="kakaoTodayBtn">오늘 요약 복사</button>
+          <button type="button" class="btn-ghost btn-small" id="kakaoWeekBtn">이번 주 요약 복사</button>
+        </div>
+        <pre class="kakao-preview" id="kakaoPreview" hidden></pre>
+      </section>
+
+      <section class="card photo-card" id="photoCard"></section>
+
+      <section class="card requests-card" id="myRequestsCard" hidden>
+        <div class="card-head">
+          <h2>📨 내 요청 현황</h2>
+          <span class="card-head__hint" id="myRequestsHint"></span>
+        </div>
+        <ul class="req-list" id="myRequestsList"></ul>
+      </section>
+
+      <p class="footnote">우리 가족 달력 · 가족 공유판 · 음력/공휴일은 내장 계산값이라 실제와 다를 수 있어요</p>
+    </main>
+
+    <button class="fab" id="addBtn" type="button">＋ 일정 추가</button>
+  </div>
+
+
+  <!-- ➕ 추가 캘린더 (사용자가 직접 만든 캘린더 — 가족 달력과 방이 다릅니다) -->
+  <div id="customView" hidden>
+    <main class="content calv-view">
+      <section class="card calv-head">
+        <div class="calv-head__main">
+          <span class="calv-head__icon" id="calvIcon">📅</span>
+          <div class="calv-head__txt">
+            <h2 class="calv-head__name" id="calvName">캘린더</h2>
+            <p class="calv-head__meta" id="calvMeta">일반형</p>
+          </div>
+          <button class="btn-ghost btn-small" id="calvSettingsBtn" type="button">⚙️ 설정</button>
+        </div>
+        <p class="calv-head__note" id="calvNote">연결하는 중…</p>
+      </section>
+
+      <!-- 일반형 (모임·일정) -->
+      <div id="calvGeneral" hidden>
+        <section class="card calendar">
+          <div class="cal-head">
+            <div class="cal-head__side">
+              <button class="btn-today" id="calvTodayBtn" type="button">오늘</button>
+            </div>
+            <div class="cal-title">
+              <strong id="calvCalTitle">-</strong>
+              <span id="calvCalSub" class="cal-sub"></span>
+            </div>
+            <div class="cal-head__side">
+              <button class="cal-nav" id="calvPrev" type="button" aria-label="이전 달">‹</button>
+              <button class="cal-nav" id="calvNext" type="button" aria-label="다음 달">›</button>
+            </div>
+          </div>
+          <div class="weekdays" aria-hidden="true">
+            <span class="wd wd--sun">일</span><span class="wd">월</span><span class="wd">화</span>
+            <span class="wd">수</span><span class="wd">목</span><span class="wd">금</span><span class="wd wd--sat">토</span>
+          </div>
+          <div class="grid" id="calvGrid"></div>
+        </section>
+
+        <section class="card" id="calvDayCard"></section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>⏰ 다가오는 일정</h2>
+            <span class="card-head__hint">오늘부터 2달</span>
+          </div>
+          <ul class="dday-list" id="calvUpcoming"></ul>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>💬 카톡 요약 복사</h2>
+            <span class="card-head__hint">붙여넣기만 하면 돼요</span>
+          </div>
+          <div class="kakao-actions">
+            <button type="button" class="btn-primary btn-small" id="calvKakaoToday">오늘 요약 복사</button>
+            <button type="button" class="btn-ghost btn-small" id="calvKakaoWeek">이번 주 요약 복사</button>
+          </div>
+          <pre class="kakao-preview" id="calvKakaoPreview" hidden></pre>
+        </section>
+      </div>
+    </main>
+
+    <button class="fab" id="calvAddBtn" type="button" hidden>＋ 일정 추가</button>
+  </div>
+
+</div>
+
+<!-- ⚙️ 설정 (가족) — 초대·관리·안내를 한 곳으로 -->
+<div class="modal" id="settingsModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__sheet settings-sheet">
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2>⚙️ 설정</h2>
+      <button class="sheet-close" id="settingsClose" type="button" aria-label="닫기">✕</button>
+    </div>
+
+    <div class="set-rows">
+      <button type="button" class="set-row" id="setProfileRow">
+        <span class="set-row__i">🙋</span>
+        <span class="set-row__t">내 정보·알림<small>이름·휴대폰 번호, 알림 설정</small></span>
+        <span class="set-row__chev">›</span>
+      </button>
+      <button type="button" class="set-row" id="setMembersRow" hidden>
+        <span class="set-row__i">✏️</span>
+        <span class="set-row__t">가족 이름·번호 바꾸기<small>예) 첫째 → 홍길동처럼 이름·휴대폰 번호 수정</small></span>
+        <span class="set-row__chev">›</span>
+      </button>
+      <button type="button" class="set-row" id="setHealthRow">
+        <span class="set-row__i">🏥</span>
+        <span class="set-row__t">국가 검진·예방접종<small>아이 예방접종 · 성인 건강검진/암검진 · 완료 체크</small></span>
+        <span class="set-row__chev">›</span>
+      </button>
+      <button type="button" class="set-row" id="setNeisRow">
+        <span class="set-row__i">🏫</span>
+        <span class="set-row__t">학사일정 (나이스 NEIS)<small>학교 검색 → 방학·개학·시험·운동회 자동으로 달력에</small></span>
+        <span class="set-row__chev">›</span>
+      </button>
+      <button type="button" class="set-row" id="setIcsImportRow">
+        <span class="set-row__i">📥</span>
+        <span class="set-row__t">기존 캘린더 가져오기 (.ics)<small>구글·애플 캘린더 파일을 미리보기 후 우리 달력으로</small></span>
+        <span class="set-row__chev">›</span>
+      </button>
+      <button type="button" class="set-row" id="setIcsExportRow">
+        <span class="set-row__i">📤</span>
+        <span class="set-row__t">가족 달력 내보내기 (.ics)<small>이 달력을 다른 캘린더 앱으로 옮기기 · 기기 안에서만 처리</small></span>
+        <span class="set-row__chev">›</span>
+      </button>
+      <button type="button" class="set-row" id="setAdminRow" hidden>
+        <span class="set-row__i">🔑</span>
+        <span class="set-row__t">관리자 설정<small>구성원·역할·관리자 PIN</small></span>
+        <span class="set-row__chev">›</span>
+      </button>
+      <button class="set-row" id="notifyBtn" type="button">🔔 알림 켜기</button>
+      <a class="set-row" id="setPrivacyRow" href="privacy.html" style="text-decoration:none">
+        <span class="set-row__i">🔒</span>
+        <span class="set-row__t">개인정보처리방침<small>앱이 저장하는 정보·삭제 방법</small></span>
+        <span class="set-row__chev">›</span>
+      </a>
+    </div>
+
+    <section class="settings-block">
+      <h3>👨‍👩‍👧‍👦 가족 공유</h3>
+      <p class="field-hint">가족 모두 같은 코드를 쓰면 같은 달력이 보여요. 코드를 아는 기기도 <b>관리자 승인</b>을 받아야 들어올 수 있어요.</p>
+      <p class="room-code-now" id="roomCodeNow" hidden></p>
+      <p class="field-hint" id="setStatusLine"></p>
+      <div class="guide-actions">
+        <button class="btn-primary btn-small" id="inviteBtn" type="button">가족 초대 링크 복사</button>
+        <button class="btn-ghost btn-small" id="inviteShareBtn" type="button">💬 카톡으로 초대 보내기</button>
+        <button class="btn-ghost btn-small" id="codeBtn" type="button">가족 코드 변경</button>
+      </div>
+    </section>
+
+    <section class="settings-block">
+      <details class="set-help">
+        <summary>📖 사용 안내 보기</summary>
+        <ul class="guide-list">
+          <li>일정은 <b>가족 공유 서버</b>에 저장돼서, 한 사람이 넣거나 고치면 <b>가족 모든 폰에 바로</b> 나타나요.</li>
+          <li>처음 한 번만 <b>가족 코드</b>를 넣으면 이 폰에 기억돼요. 코드를 아는 사람만 볼 수 있어요.</li>
+          <li>위에서 <b>내 이름</b>을 골라 주세요. <b>아빠(메인 관리자)·엄마(부매니저)</b>는 일정이 바로 등록되고, 다른 구성원이 넣은 일정은 <b>승인</b>을 거쳐 달력에 올라가요.</li>
+          <li>일정 추가 화면에서 <b>＋ 더보기</b>를 누르면 기간(종료일)·카테고리·반복·알림·준비물·메모를 넣을 수 있어요.</li>
+          <li><b>종료일</b>을 넣으면 기간 일정이 돼요 (예: 11/27~11/30 여행). 기간 중 어느 날을 눌러도 그 일정이 보여요.</li>
+          <li>일정 추가 화면의 <b>🎤 말로 입력</b>을 누르고 “내일 오후 3시 첫째 치과”처럼 말하면 칸이 자동으로 채워져요.</li>
+          <li>일정 추가 화면의 <b>📋 문자·카톡 붙여넣기</b>에 학교 안내 문자나 가족 카톡을 그대로 넣으면 날짜·시간·제목·담당이 저절로 채워져요. 원문은 메모에 그대로 남아요.</li>
+          <li>반복을 <b>매년 음력</b>으로 고르면 음력 날짜를 저장해 두고, 보는 해의 양력 날짜로 자동 계산해요 (2022~2040년 지원).</li>
+          <li>반복에서 <b>매주</b>(요일 선택)·<b>매월</b>을 고르면 학원·정기 점검처럼 되풀이되는 일정이 달력에 자동으로 보여요.</li>
+          <li>일정에 <b>☑️ 준비물</b>을 넣어 두면 일정 상세에서 바로 체크할 수 있고, 체크 상태는 가족 모두의 폰에 바로 저장돼요.</li>
+          <li><b>🔔 알림</b>을 켜 두면 <b>내가 담당인 일정</b>의 미리 알림과 <b>내 담당 새 일정</b> 알림을 받아요. 알림 범위는 <b>내 정보·알림</b>에서 고를 수 있어요.</li>
+          <li>달력 아래 <b>💬 카톡 요약</b>으로 오늘·이번 주 일정을 카톡에 붙여넣을 수 있게 복사해요.</li>
+          <li>프로필 배지를 누른 뒤 <b>🙋 내 정보</b>에서 내 휴대폰 번호를 넣어 두면, 구성원 목록의 번호를 눌러 바로 전화할 수 있어요.</li>
+          <li>샘플 일정은 앞에 <b>[샘플]</b>이 붙어 있어요. 실제 일정을 넣기 전에 지워 주세요.</li>
+          <li>달력 위 <b>구성원 필터 칩</b>(전체·아빠·엄마·자녀들)을 누르면 그 사람이 담당인 일정만 모아 보여요.</li>
+          <li>달력 맨 위 <b>🎉 다가오는 기념일</b> 카드가 생일·기념일·제사의 다음 날을 <b>D-5 · D-DAY</b> 배지로 알려 줘요. 양력·음력 모두 계산하고, 윤달로 저장한 일정은 윤달이 없는 해에 평달 같은 날로 지내요.</li>
+          <li>⚙️ 설정의 <b>📥 기존 캘린더 가져오기 (.ics)</b>로 구글·애플 캘린더 일정을 미리보기 후 가져오고, <b>📤 가족 달력 내보내기 (.ics)</b>로 다른 캘린더 앱에 옮길 수 있어요. 파일은 기기 안에서만 처리해요.</li>
+        </ul>
+      </details>
+    </section>
+
+    <section class="settings-block">
+      <h3>🧹 일정 정리</h3>
+      <div class="guide-actions">
+        <button class="btn-ghost btn-small btn-danger" id="resetBtn" type="button">샘플 일정 지우기</button>
+      </div>
+      <p class="field-hint">우리 가족 달력 · 음력/공휴일은 내장 계산값이라 실제와 다를 수 있어요.</p>
+    </section>
+  </div>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <form class="modal__sheet" id="eventForm" novalidate>
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2 id="modalTitle">일정 추가</h2>
+      <div class="sheet-head__side">
+        <button type="button" class="voice-btn voice-btn--mini" id="eventVoiceBtn">🎤 말로 입력</button>
+        <button class="sheet-close" id="modalClose" type="button" aria-label="닫기">✕</button>
+      </div>
+    </div>
+
+    <p class="voice-status" id="eventVoiceStatus" hidden></p>
+
+    <div class="paste-entry">
+      <button type="button" class="paste-entry__btn" id="pasteBtn" aria-expanded="false" aria-controls="pasteBox">
+        📋 문자·카톡 붙여넣기
+        <span class="paste-entry__hint">복사한 안내 문자를 넣으면 날짜·시간·제목이 저절로 채워져요</span>
+      </button>
+    </div>
+    <div class="paste-box" id="pasteBox" hidden>
+      <label class="paste-box__label" for="pasteArea">문자·카톡 내용</label>
+      <textarea id="pasteArea" rows="4" placeholder="예) 11월 21일(금) 오후 2시 학부모 상담 안내드립니다…" autocomplete="off"></textarea>
+      <div class="paste-box__row">
+        <button type="button" class="btn-ghost btn-small" id="pasteClipBtn">📋 클립보드에서</button>
+        <button type="button" class="btn-primary btn-small" id="pasteRunBtn">자동 채우기</button>
+        <button type="button" class="btn-ghost btn-small" id="pasteClearBtn">지우기</button>
+      </div>
+      <p class="paste-box__hint">붙여넣으면 바로 채워져요. 원문은 메모에 그대로 남겨 둬요.</p>
+    </div>
+    <p class="paste-status" id="pasteStatus" hidden></p>
+    <div class="paste-cands" id="pasteCands" hidden></div>
+
+    <div class="paste-entry paste-entry--health">
+      <button type="button" class="paste-entry__btn" id="healthBtn" aria-haspopup="dialog">
+        🏥 국가 검진·예방접종
+        <span class="paste-entry__hint">아이 예방접종 · 성인 건강검진/암검진을 골라 한 번에</span>
+      </button>
+    </div>
+
+    <div class="field field--title">
+      <label for="fTitle">제목 <span class="req">*</span></label>
+      <div class="title-row">
+        <input id="fTitle" type="text" placeholder="예) 둘째 치과 검진" maxlength="60" autocomplete="off" required />
+        <button type="button" class="title-emoji" id="fEmojiBtn" aria-expanded="false" aria-controls="fEmojiPicker" aria-label="이모티콘 바꾸기" title="이모티콘 바꾸기"><span id="fEmojiNow">✈️</span></button>
+      </div>
+      <p class="field-hint title-emoji__hint is-auto" id="fEmojiHint">제목을 쓰면 어울리는 이모티콘을 골라 드려요 · 눌러서 직접 고를 수도 있어요</p>
+      <div class="emoji-picker" id="fEmojiPicker" hidden>
+        <div class="emoji-picker__head">
+          <span class="emoji-picker__title">이모티콘 고르기</span>
+          <button type="button" class="emoji-picker__auto" id="fEmojiAuto">✨ 제목으로 자동</button>
+        </div>
+        <div class="emoji-grid" id="fEmojiGrid"></div>
+        <div class="emoji-custom">
+          <input id="fEmojiCustom" type="text" maxlength="8" placeholder="직접 입력 (예: 🐶)" autocomplete="off" />
+          <button type="button" class="btn-ghost btn-small" id="fEmojiCustomBtn">적용</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="fDate">날짜 <span class="req">*</span></label>
+      <input id="fDate" type="date" required />
+      <p class="field-hint" id="dateLunarHint"></p>
+    </div>
+
+    <div class="field">
+      <label>시간</label>
+      <div class="time-row">
+        <label class="switch switch--sm">
+          <input type="checkbox" id="fAllDay" checked />
+          <span class="switch__track"><span class="switch__knob"></span></span>
+          <span class="switch__label">종일</span>
+        </label>
+        <input id="fTime" type="time" value="18:00" disabled />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>담당자 <span class="field-hint--inline">누구 일정인지 · 누가 챙기는지 (여러 명 선택 가능)</span></label>
+      <div class="pick-all-row">
+        <button type="button" class="pick pick--all" id="fMembersAll">전체 선택</button>
+        <span class="field-hint--inline" id="fMembersCount">0/0명</span>
+      </div>
+      <div class="picker" id="fMembers"></div>
+    </div>
+
+    <button type="button" class="more-toggle" id="eventMoreBtn" aria-expanded="false" aria-controls="eventExtra">
+      <span class="more-toggle__label">＋ 더보기</span>
+      <span class="more-toggle__hint">기간·카테고리·반복·알림·준비물·메모</span>
+    </button>
+    <div class="more-badges" id="eventMoreBadges" hidden></div>
+
+    <div class="event-extra" id="eventExtra" hidden>
+      <div class="field">
+        <label for="fEndDate">종료일 <span class="field-hint--inline">기간 일정이면</span></label>
+        <input id="fEndDate" type="date" />
+        <p class="field-hint" id="dateRangeHint">비워 두면 하루 일정이에요. 예) 11/27 ~ 11/30 여행</p>
+      </div>
+
+      <div class="field">
+        <label>카테고리</label>
+        <div class="picker picker--cat" id="fCategories"></div>
+      </div>
+
+      <div class="field">
+        <label>반복</label>
+        <div class="segmented segmented--wrap" id="fRepeat" role="group" aria-label="반복 설정">
+          <button type="button" data-repeat="none" class="is-active">없음</button>
+          <button type="button" data-repeat="weekly">매주</button>
+          <button type="button" data-repeat="monthly">매월</button>
+          <button type="button" data-repeat="yearly-solar">매년 양력</button>
+          <button type="button" data-repeat="yearly-lunar">매년 음력</button>
+        </div>
+        <div class="weekday-pick" id="fWeekdayField" hidden>
+          <span class="weekday-pick__k">반복 요일</span>
+          <div class="segmented weekday-pick__btns" id="fWeekdays" role="group" aria-label="반복 요일"></div>
+        </div>
+        <p class="field-hint" id="repeatHint"></p>
+      </div>
+
+      <div class="field">
+        <label>🔔 미리 알림</label>
+        <div class="segmented segmented--wrap" id="fRemind" role="group" aria-label="미리 알림">
+          <button type="button" data-remind="none" class="is-active">없음</button>
+          <button type="button" data-remind="0">정시</button>
+          <button type="button" data-remind="10">10분 전</button>
+          <button type="button" data-remind="30">30분 전</button>
+          <button type="button" data-remind="60">1시간 전</button>
+          <button type="button" data-remind="1440">전날</button>
+        </div>
+        <p class="field-hint">담당으로 들어간 가족에게 알려 드려요(알림 문구에 [담당: 이름]). 휴대폰 앱(APK 1.4 이상)은 앱을 닫아 둬도 울리고, 브라우저는 달력 화면이 열려 있을 때만 울려요.</p>
+      </div>
+
+      <div class="field">
+        <label>☑️ 준비물 체크리스트</label>
+        <ul class="checklist checklist--edit" id="fChecklist"></ul>
+        <div class="checklist-add">
+          <input id="fCheckItem" type="text" maxlength="40" placeholder="예) 여권, 체험학습 신청서" autocomplete="off" />
+          <button type="button" class="btn-ghost btn-small" id="fCheckAddBtn">＋ 추가</button>
+        </div>
+        <p class="field-hint">일정 상세에서 체크하면 가족 모두의 폰에 바로 저장돼요.</p>
+      </div>
+
+      <div class="field">
+        <label for="fMemo">메모</label>
+        <textarea id="fMemo" rows="3" maxlength="600" placeholder="준비물, 장소 등"></textarea>
+      </div>
+    </div>
+
+    <p class="request-note" id="requestNote" hidden>보내면 <b>아빠·엄마</b>가 승인한 뒤 달력에 올라가요.</p>
+
+    <p class="form-error" id="formError" hidden></p>
+
+    <div class="sheet-actions sheet-actions--sticky">
+      <button type="submit" class="btn-primary" id="saveBtn">저장</button>
+      <button type="button" class="btn-ghost btn-danger" id="deleteBtn" hidden>이 일정 삭제</button>
+    </div>
+  </form>
+</div>
+
+<div class="modal" id="roomModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <form class="modal__sheet" id="roomForm" novalidate>
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2 id="roomModalTitle">가족 달력 시작하기</h2>
+      <button class="sheet-close" id="roomClose" type="button" aria-label="닫기">✕</button>
+    </div>
+
+    <div id="roomStartBox">
+      <p class="room-intro">처음이신가요? <b>새 가족 달력</b>을 만들거나, 가족에게 받은 <b>초대 코드</b>로 참여해 주세요.</p>
+      <div class="cal-seg" id="roomSeg">
+        <button type="button" class="cal-seg__btn is-active" data-pane="create">새 가족 달력 만들기</button>
+        <button type="button" class="cal-seg__btn" data-pane="join">초대 코드로 참여</button>
+      </div>
+
+      <div id="roomCreatePane">
+        <div class="field">
+          <label for="roomCreateName">가족 이름 (선택)</label>
+          <input id="roomCreateName" type="text" maxlength="20" placeholder="예) 우리 가족" autocomplete="off" />
+          <p class="field-hint">새 달력을 만들면 <b>가족 코드</b>가 자동으로 생겨요. 가족에게 그 코드를 알려 주면 함께 볼 수 있어요.<br />이 폰이 이 달력의 <b>관리자</b>가 됩니다.</p>
+        </div>
+        <p class="form-error" id="roomCreateError" hidden></p>
+        <div class="sheet-actions">
+          <button type="button" class="btn-primary" id="roomCreateBtn">새 가족 달력 만들기</button>
+        </div>
+      </div>
+
+      <div id="roomJoinPane" hidden>
+        <div class="field">
+          <label for="roomCode">가족 코드 (초대 코드)</label>
+          <input id="roomCode" type="text" placeholder="가족에게 받은 코드" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <p class="field-hint">가족 모두 같은 코드를 써야 같은 달력이 보여요. 처음 한 번만 넣으면 이 폰에 기억됩니다.</p>
+        </div>
+        <div id="roomJoinBox" hidden>
+          <p class="field-hint" style="margin:10px 0 8px;">이 코드의 가족 방이 있어요. 이 기기는 아직 <b>승인되지 않았습니다</b>.<br />아래에 이 기기 이름을 적고 <b>입장 요청</b>을 보내면, 관리자가 승인한 뒤 열립니다.</p>
+          <div class="field">
+            <label for="roomJoinName">이 기기 이름</label>
+            <input id="roomJoinName" type="text" maxlength="20" autocomplete="off" placeholder="예) 엄마 폰" />
+          </div>
+          <p class="form-error" id="roomJoinMsg" hidden></p>
+          <button type="button" class="btn-ghost btn-small" id="roomJoinBtn">입장 요청 보내기</button>
+          <p class="field-hint" id="roomPendingHint" hidden>⏳ 관리자 승인을 기다리는 중이에요. 승인되면 자동으로 열립니다.</p>
+        </div>
+        <p class="form-error" id="roomError" hidden></p>
+        <div class="sheet-actions">
+          <button type="submit" class="btn-primary" id="roomJoinSubmit">초대 코드로 참여</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="roomCreatedBox" hidden>
+      <p class="room-intro">🎉 가족 달력이 만들어졌어요!<br />가족에게 아래 <b>가족 코드</b>를 알려 주면 함께 볼 수 있어요.</p>
+      <p class="cal-code-line" style="text-align:center;font-size:18px">가족 코드 <b id="roomCreatedCode">-</b></p>
+      <div class="sheet-actions">
+        <button type="button" class="btn-primary btn-small" id="roomCreatedCopy">코드 복사</button>
+        <button type="button" class="btn-ghost btn-small" id="roomCreatedDone">시작하기</button>
+      </div>
+      <p class="field-hint">⚙️ 설정 → 가족 공유에서 <b>초대 링크</b>로도 보낼 수 있어요.</p>
+    </div>
+  </form>
+</div>
+
+<!-- 현재 사용자(프로필) 선택 -->
+<div class="modal" id="profileModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__sheet">
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2>누구신가요?</h2>
+      <button class="sheet-close" id="profileClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <p class="room-intro">이 폰을 쓰는 사람을 골라 주세요.<br /><b>아빠(메인 관리자)·엄마(부매니저)</b>는 관리자 PIN을 넣어야 바꿀 수 있어요.</p>
+    <div class="profile-list" id="profileList"></div>
+
+    <section class="my-info" id="myInfoBox" hidden>
+      <h3>🙋 내 정보 · 이름·휴대폰 번호</h3>
+      <div class="my-info__row">
+        <span class="my-info__k">지금</span>
+        <strong id="myInfoName">-</strong>
+        <span class="my-info__role" id="myInfoRole"></span>
+      </div>
+      <div class="field">
+        <label for="myNameInput">내 이름</label>
+        <input id="myNameInput" type="text" maxlength="12" autocomplete="off" placeholder="예) 우리할머니" />
+      </div>
+      <div class="field">
+        <label for="myTelInput">내 휴대폰 번호</label>
+        <input id="myTelInput" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="010-1234-5678" />
+        <p class="field-hint" id="myTelHint"></p>
+      </div>
+      <button type="button" class="btn-primary btn-small" id="myInfoSaveBtn">내 정보 저장</button>
+      <p class="field-hint" id="myInfoNote"></p>
+    </section>
+
+    <section class="my-info" id="notifyBox" hidden>
+      <h3>🔔 내 알림 설정</h3>
+      <div class="my-info__row">
+        <span class="my-info__k">지금</span>
+        <strong id="notifyWho">-</strong>
+        <span class="my-info__role" id="notifyState">담당 일정만</span>
+      </div>
+      <div class="field">
+        <label>어떤 일정을 알려드릴까요</label>
+        <div class="segmented segmented--wrap" id="notifyScope" role="group" aria-label="알림 범위">
+          <button type="button" data-scope="mine" class="is-active">내 담당 일정만</button>
+          <button type="button" data-scope="all">전체 일정</button>
+        </div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="notifyNewEvent" checked />
+        <span class="switch__track"><span class="switch__knob"></span></span>
+        <span class="switch__label">새 일정이 생기면 바로 알림</span>
+      </label>
+      <p class="field-hint" id="notifyNote"></p>
+      <button type="button" class="btn-ghost btn-small" id="notifyExactBtn" hidden>⏰ 알람 정확히 울리게 설정</button>
+    </section>
+
+    <div class="sheet-actions" id="profileAdminActions" hidden>
+      <button type="button" class="btn-ghost btn-small" id="adminBtn">⚙️ 관리자 설정</button>
+    </div>
+  </div>
+</div>
+
+<!-- 관리자 PIN 입력 -->
+<div class="modal" id="pinModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <form class="modal__sheet" id="pinForm" novalidate>
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2 id="pinTitle">관리자 PIN</h2>
+      <button class="sheet-close" id="pinClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <p class="room-intro" id="pinIntro">4자리 PIN을 넣어 주세요.</p>
+    <div class="field">
+      <label for="pinInput">PIN (4자리)</label>
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" />
+      <p class="field-hint" id="pinHint"></p>
+    </div>
+    <div class="field" id="pinConfirmField" hidden>
+      <label for="pinConfirmInput">새 PIN 한 번 더</label>
+      <input id="pinConfirmInput" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" />
+    </div>
+    <p class="form-error" id="pinError" hidden></p>
+    <div class="sheet-actions">
+      <button type="submit" class="btn-primary">확인</button>
+    </div>
+  </form>
+</div>
+
+<!-- 관리자 설정: 구성원 관리 · PIN 변경 -->
+<div class="modal" id="adminModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__sheet">
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2>⚙️ 관리자 설정</h2>
+      <button class="sheet-close" id="adminClose" type="button" aria-label="닫기">✕</button>
+    </div>
+
+    <section class="admin-block" id="adminMembersBlock">
+      <h3>구성원 관리</h3>
+      <p class="field-hint admin-members__hint">이름·휴대폰 번호를 고치면 <b>[✓ 저장]</b> 버튼이 생겨요. Enter를 누르거나 다른 곳을 눌러도 저장되고, <b>달력 위 구성원 칩·일정 담당자·내 정보</b>에 바로 바뀝니다.</p>
+      <ul class="admin-members" id="adminMemberList"></ul>
+      <div class="admin-add">
+        <div class="field">
+          <label for="newMemberName">새 구성원 이름</label>
+          <input id="newMemberName" type="text" maxlength="12" placeholder="예) 할아버지" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="newMemberTel">휴대폰 번호 <span class="field-hint--inline">선택</span></label>
+          <input id="newMemberTel" type="tel" inputmode="tel" maxlength="20" placeholder="010-1234-5678" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label>색상 배지</label>
+          <div class="picker" id="newMemberColors"></div>
+        </div>
+        <p class="form-error" id="memberError" hidden></p>
+        <button type="button" class="btn-ghost btn-small" id="addMemberBtn">＋ 구성원 추가</button>
+      </div>
+      <p class="field-hint">새로 추가한 구성원은 <b>일반 구성원</b>으로 들어가고, 일정을 넣으면 승인 요청으로 올라가요.</p>
+    </section>
+
+    <section class="admin-block" id="adminJoinBlock" hidden>
+      <h3>👥 기기 입장 요청</h3>
+      <ul class="admin-members" id="adminJoinList"></ul>
+      <p class="field-hint">[승인]하면 그 기기에서 가족 달력을 열 수 있어요. <b>[관리자로 승인]</b>은 관리자 설정까지 같이 쓰는 기기(예: 엄마 폰)에만 눌러 주세요. 두 번째 관리자 기기를 하나 만들어 두면 한 기기를 잃어버려도 가족을 다시 초대할 수 있어요.</p>
+    </section>
+
+    <section class="admin-block" id="adminRemovedBlock" hidden>
+      <h3>🚪 내보낸 구성원</h3>
+      <ul class="admin-members" id="adminRemovedList"></ul>
+      <p class="field-hint">내보낸 구성원이 쓰던 기기(계정)는 차단돼서 그 폰으로는 다시 들어올 수 없어요. <b>[되돌리기]</b>를 누르면 구성원 목록에 다시 넣고 차단을 풀어요.</p>
+    </section>
+
+    <section class="admin-block">
+      <h3>관리자 PIN 변경</h3>
+      <p class="field-hint">PIN은 4자리 숫자이고, 서버에는 SHA-256 해시만 저장돼요. PIN은 <b>화면 잠금(편의)</b>이고, 실제 권한은 기기 승인(입장 요청 승인)으로 정해집니다. 처음 쓰는 구성원은 새 PIN을 정하고 들어갑니다.</p>
+      <div class="field">
+        <label>누구 PIN을 바꿀까요</label>
+        <div class="picker" id="pinTargets"></div>
+      </div>
+      <div class="field">
+        <label for="newPin">새 PIN (4자리)</label>
+        <input id="newPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" />
+      </div>
+      <div class="field">
+        <label for="newPin2">한 번 더</label>
+        <input id="newPin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" />
+      </div>
+      <p class="form-error" id="pinChangeError" hidden></p>
+      <p class="field-hint" id="pinChangeOk" style="color:#15803d;font-weight:700;" hidden></p>
+      <button type="button" class="btn-ghost btn-small" id="changePinBtn">PIN 저장</button>
+    </section>
+  </div>
+</div>
+
+<!-- 승인 관리 -->
+<div class="modal" id="approveModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__sheet">
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2>🔔 승인 대기 <span id="approveModalCount">0</span>건</h2>
+      <button class="sheet-close" id="approveClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <p class="room-intro">구성원이 보낸 <b>일정 등록 요청</b>과 <b>신상정보 변경 요청</b>이에요.<br /><b>승인</b>하면 바로 반영되고, <b>거절</b>하면 바뀌지 않아요.</p>
+    <div class="req-cards" id="reqCards"></div>
+  </div>
+</div>
+
+<!-- 일반 구성원용 일정 상세(읽기 전용) -->
+<div class="modal" id="detailModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__sheet">
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2 id="detailTitle">일정</h2>
+      <button class="sheet-close" id="detailClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div id="detailBody"></div>
+    <div class="sheet-actions">
+      <button type="button" class="btn-ghost" id="detailShareBtn">💬 카톡으로 공유</button>
+      <button type="button" class="btn-primary" id="detailOk">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 📅 날짜 한눈에 보기 (가족) -->
+<div class="modal" id="daySheetModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__sheet day-sheet">
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <div class="day-sheet__head">
+        <h2 id="daySheetTitle">-</h2>
+        <p class="day-sheet__sub" id="daySheetSub"></p>
+      </div>
+      <button class="sheet-close" id="daySheetClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="day-sheet__top">
+      <span class="day-sheet__stats" id="daySheetStats"></span>
+      <button type="button" class="btn-primary btn-small" id="daySheetAddBtn">＋ 일정 추가</button>
+    </div>
+    <ul class="sheet-events" id="daySheetList"></ul>
+    <p class="day-sheet__hint" id="daySheetHint">일정을 누르면 메모·준비물·수정이 펼쳐져요</p>
+  </div>
+</div>
+
+<!-- 🚪 내보낸 구성원 안내 (닫기 버튼 없는 차단 화면) -->
+<div class="modal" id="familyBlockedModal" hidden>
+  <div class="modal__backdrop"></div>
+  <div class="modal__sheet">
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2>🚪 가족 달력 접근이 막혔어요</h2>
+    </div>
+    <p class="room-intro" id="familyBlockedMsg">내보내기(이용 정지) 처리되어 가족 달력에 접근할 수 없습니다</p>
+    <p class="field-hint">지금까지 넣은 일정은 가족 달력에 그대로 남아 있어요. 다시 들어오려면 메인 관리자에게 말씀해 주세요.</p>
+  </div>
+</div>
+
+<!-- ➕ 캘린더 추가 (새로 만들기 / 초대 코드로 참여) -->
+<div class="modal" id="calAddModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__sheet">
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2>➕ 캘린더 추가</h2>
+      <button class="sheet-close" id="calAddClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <p class="cal-intro">가족 달력과 <b>서버 방이 완전히 다른</b> 캘린더를 만들어 쓸 수 있어요.<br />동호회·학교·여행·모임처럼 따로 관리하고 싶은 일정을 넣어 두세요.</p>
+
+    <div class="cal-seg" id="calAddSeg">
+      <button type="button" class="cal-seg__btn is-active" data-pane="new">새로 만들기</button>
+      <button type="button" class="cal-seg__btn" data-pane="join">초대 코드로 참여</button>
+    </div>
+
+    <div id="calNewPane">
+      <div class="field">
+        <label for="calNewName">캘린더 이름 <span class="req">*</span></label>
+        <input id="calNewName" type="text" maxlength="16" placeholder="예) 동호회, 둘째 학원, 여행" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label>아이콘</label>
+        <div class="cal-icon-pick" id="calNewIcons"></div>
+      </div>
+      <div class="field">
+        <label for="calNewPin">관리자 PIN (4자리)</label>
+        <input id="calNewPin" type="password" inputmode="numeric" maxlength="4" placeholder="2026" autocomplete="off" />
+        <p class="field-hint">이름·아이콘 바꾸기와 관리자 열기에 씁니다. 비워 두면 <b>2026</b>이에요.</p>
+      </div>
+      <div class="field">
+        <label for="calNewMe">내 이름 (선택)</label>
+        <input id="calNewMe" type="text" maxlength="12" placeholder="이 캘린더에서 쓸 이름" autocomplete="off" />
+      </div>
+      <p class="form-error" id="calNewError" hidden></p>
+      <div class="sheet-actions">
+        <button type="button" class="btn-primary" id="calNewCreate">만들기</button>
+      </div>
+    </div>
+
+    <div id="calJoinPane" hidden>
+      <div class="field">
+        <label for="calJoinCode">초대 코드</label>
+        <input id="calJoinCode" type="text" maxlength="40" placeholder="cal-abcde" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" />
+        <p class="field-hint">초대 링크를 받았다면 링크를 누르기만 하면 돼요. 코드만 받았다면 여기에 넣어 주세요.</p>
+      </div>
+      <button type="button" class="btn-ghost btn-small" id="calJoinLookup">코드 확인</button>
+      <div class="cal-found" id="calFound" hidden></div>
+      <div class="field" style="margin-top:12px">
+        <label for="calJoinMe">내 이름 (선택)</label>
+        <input id="calJoinMe" type="text" maxlength="12" placeholder="이 캘린더에서 쓸 이름" autocomplete="off" />
+      </div>
+      <p class="form-error" id="calJoinError" hidden></p>
+      <div class="sheet-actions">
+        <button type="button" class="btn-primary" id="calJoinGo" disabled>참여하기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ➕ 추가 캘린더 설정 -->
+<div class="modal" id="calSettingsModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__sheet">
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2>⚙️ 캘린더 설정</h2>
+      <button class="sheet-close" id="calSetClose" type="button" aria-label="닫기">✕</button>
+    </div>
+
+    <section class="cal-set-block">
+      <h3>📨 초대</h3>
+      <p class="cal-set-note">같이 쓰는 사람에게 <b>초대 링크</b>를 보내면 그 폰에서 바로 이 캘린더가 열려요.</p>
+      <p class="cal-code-line">초대 코드 <b id="calSetCode">-</b></p>
+      <div class="cal-set-row">
+        <button type="button" class="btn-primary btn-small" id="calSetInviteBtn">초대 링크 복사</button>
+        <button type="button" class="btn-ghost btn-small" id="calSetCodeBtn">코드 복사</button>
+      </div>
+    </section>
+
+    <section class="cal-set-block">
+      <h3>👤 내 정보</h3>
+      <div class="field">
+        <label for="calSetMe">이 캘린더에서 쓸 내 이름</label>
+        <input id="calSetMe" type="text" maxlength="12" placeholder="예) 아빠" autocomplete="off" />
+      </div>
+      <button type="button" class="btn-ghost btn-small" id="calSetMeSave">내 정보 저장</button>
+    </section>
+
+    <section class="cal-set-block">
+      <h3>✏️ 이름·아이콘</h3>
+      <div class="field">
+        <label for="calSetName">캘린더 이름</label>
+        <input id="calSetName" type="text" maxlength="16" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label>아이콘</label>
+        <div class="cal-icon-pick" id="calSetIcons"></div>
+      </div>
+      <p class="cal-set-note" id="calSetMetaNote"></p>
+      <button type="button" class="btn-primary btn-small" id="calSetSave">저장</button>
+    </section>
+
+    <section class="cal-set-block" id="calSetPinBlock">
+      <h3>🔑 관리자 PIN</h3>
+      <p class="cal-set-note" id="calSetPinNote">관리자로 바꾸면 이름·아이콘을 바꿀 수 있어요.</p>
+      <div class="cal-set-row">
+        <input class="cal-set-pin" id="calSetPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" aria-label="관리자 PIN" />
+        <button type="button" class="btn-ghost btn-small" id="calSetPinBtn">관리자로 잠금 풀기</button>
+      </div>
+      <p class="form-error" id="calSetPinError" hidden></p>
+    </section>
+
+    <section class="cal-set-block">
+      <h3>이 기기</h3>
+      <p class="cal-set-note">나가도 서버의 일정은 지우지 않아요. 다시 초대 코드로 들어오면 그대로 보여요.</p>
+      <button type="button" class="btn-ghost btn-small btn-danger" id="calSetLeave">이 기기에서 캘린더 나가기</button>
+    </section>
+  </div>
+</div>
+
+<!-- ➕ 일반형 일정 등록 -->
+<div class="modal" id="calEventModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__sheet">
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2 id="calEvTitle">일정 추가</h2>
+      <button class="sheet-close" id="calEvClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="paste-entry">
+      <button type="button" class="paste-entry__btn" id="calPasteBtn" aria-expanded="false" aria-controls="calPasteBox">
+        📋 문자·카톡 붙여넣기
+        <span class="paste-entry__hint">복사한 안내 문자를 넣으면 날짜·시간·제목이 저절로 채워져요</span>
+      </button>
+    </div>
+    <div class="paste-box" id="calPasteBox" hidden>
+      <label class="paste-box__label" for="calPasteArea">문자·카톡 내용</label>
+      <textarea id="calPasteArea" rows="4" placeholder="예) 11월 21일(금) 오후 2시 정기 모임 안내…" autocomplete="off"></textarea>
+      <div class="paste-box__row">
+        <button type="button" class="btn-ghost btn-small" id="calPasteClipBtn">📋 클립보드에서</button>
+        <button type="button" class="btn-primary btn-small" id="calPasteRunBtn">자동 채우기</button>
+        <button type="button" class="btn-ghost btn-small" id="calPasteClearBtn">지우기</button>
+      </div>
+      <p class="paste-box__hint">붙여넣으면 바로 채워져요. 원문은 메모에 그대로 남겨 둬요.</p>
+    </div>
+    <p class="paste-status" id="calPasteStatus" hidden></p>
+    <div class="paste-cands" id="calPasteCands" hidden></div>
+    <div class="paste-entry paste-entry--health">
+      <button type="button" class="paste-entry__btn" id="calHealthBtn" aria-haspopup="dialog">
+        🏥 국가 검진·예방접종
+        <span class="paste-entry__hint">아이 예방접종 · 성인 건강검진/암검진을 골라 한 번에</span>
+      </button>
+    </div>
+    <div class="field">
+      <label for="calEvTitleInput">제목 <span class="req">*</span></label>
+      <input id="calEvTitleInput" type="text" maxlength="80" placeholder="예) 정기 모임, 발표회" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="calEvDate">날짜 <span class="req">*</span></label>
+      <input id="calEvDate" type="date" />
+    </div>
+    <div class="field">
+      <label for="calEvTime">시각 (선택)</label>
+      <input id="calEvTime" type="time" />
+    </div>
+    <div class="field">
+      <label for="calEvMemo">메모</label>
+      <textarea id="calEvMemo" maxlength="600" placeholder="장소·준비물·연락처 등"></textarea>
+    </div>
+    <p class="form-error" id="calEvError" hidden></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn-primary" id="calEvSave">저장</button>
+      <button type="button" class="btn-ghost btn-danger" id="calEvDelete" hidden>삭제</button>
+    </div>
+  </div>
+</div>
+
+<!-- 🏥 국가 검진·예방접종 (아이 + 성인) -->
+<div class="modal" id="vacModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__sheet vac-sheet" role="dialog" aria-labelledby="vacTitle">
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2 id="vacTitle">🏥 국가 검진·예방접종</h2>
+      <button class="sheet-close" id="vacClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <p class="vac-lead">
+      생년월일과 성별만 넣으면 나라(질병관리청·건강보험공단) 기준으로 <b>지금·앞으로 챙길 검진·접종</b>을 골라 달력에 넣어 드려요.<br />
+      항목마다 <b>완료 체크</b>와 완료일·메모를 남기면 가족 모두의 폰에 함께 저장돼요.
+    </p>
+    <div class="vac-shortcuts">
+      <button type="button" class="vac-shortcut" id="vacNhisBtn" aria-label="국민건강보험공단 바로가기 (nhis.or.kr)">🏥 건강보험공단</button>
+      <button type="button" class="vac-shortcut" id="vacNipBtn" aria-label="질병관리청 예방접종도우미 바로가기 (nip.kdca.go.kr)">💉 예방접종도우미</button>
+    </div>
+
+    <section class="vac-setup">
+      <div class="field">
+        <label>누구 일정인가요? <span class="field-hint--inline">가족을 누르면 바로 채워져요</span></label>
+        <div class="picker vac-kids" id="vacKids"></div>
+      </div>
+      <div class="vac-form">
+        <div class="field">
+          <label for="vacName">이름</label>
+          <input id="vacName" type="text" maxlength="20" placeholder="예) 둘째" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="vacBirthY">생년월일 <span class="req">*</span> <span class="field-hint--inline">년 · 월 · 일</span></label>
+          <input id="vacBirth" type="hidden" />
+          <div class="vac-ymd">
+            <select id="vacBirthY" aria-label="생년월일 연도"></select>
+            <select id="vacBirthM" aria-label="생년월일 월"></select>
+            <select id="vacBirthD" aria-label="생년월일 일"></select>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label>성별 <span class="req">*</span></label>
+        <div class="segmented segmented--sm" id="vacSex" role="group" aria-label="성별">
+          <button type="button" data-sex="m">남</button>
+          <button type="button" data-sex="f">여</button>
+        </div>
+      </div>
+    </section>
+
+    <p class="vac-summary" id="vacSummary" hidden></p>
+    <div class="vac-progress" id="vacProgress" hidden></div>
+    <div class="vac-body" id="vacBody"></div>
+    <p class="vac-note" id="vacNote" hidden>
+      만 18세 이하 아이 일정과 만 19세 이상 성인 일정을 나이에 따라 자동으로 보여 드려요.<br />
+      안내는 2026년 기준이라 그해 공고와 다를 수 있어요 — 접종·검진 전에 의료기관·공단(1577-1000)에 확인하세요.<br />
+      생년월일은 <b>이 기기에만</b> 저장돼요.
+    </p>
+    <p class="form-error" id="vacError" hidden></p>
+
+    <div class="vac-foot">
+      <label class="vac-foot__remind">
+        <input type="checkbox" id="vacRemind" checked />
+        <span>🔔 전날 알림</span>
+      </label>
+      <button type="button" class="btn-primary" id="vacSaveBtn" disabled>선택한 0건 달력에 추가</button>
+    </div>
+  </div>
+</div>
+
+<!-- 📢 공지함 (가족 공지 시트) -->
+<div class="modal" id="noticeModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__sheet notice-sheet" role="dialog" aria-labelledby="noticeSheetTitle">
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2 id="noticeSheetTitle">📢 공지</h2>
+      <button class="sheet-close" id="noticeClose" type="button" aria-label="닫기">✕</button>
+    </div>
+
+    <div id="noticeListView">
+      <div class="notice-toolbar">
+        <span class="notice-toolbar__hint" id="noticeListHint">가족 모두가 함께 봐요</span>
+        <button class="btn-primary btn-small" id="noticeWriteBtn" type="button" hidden>＋ 공지 쓰기</button>
+      </div>
+      <ul class="notice-list" id="noticeList"></ul>
+      <p class="empty" id="noticeEmpty" hidden>아직 공지가 없어요.</p>
+    </div>
+
+    <div id="noticeDetailView" hidden>
+      <button class="notice-back" id="noticeBackBtn" type="button">‹ 공지 목록</button>
+      <h3 class="notice-detail__title" id="noticeDetailTitle">공지</h3>
+      <p class="notice-detail__meta" id="noticeDetailMeta"></p>
+      <div class="notice-detail__body" id="noticeDetailBody"></div>
+      <p class="notice-pending" id="noticePendingNote" hidden>이 기기에만 저장된 공지예요 · 연결되면 자동으로 올라가요</p>
+      <div class="notice-check">
+        <button class="notice-check__btn" id="noticeCheckBtn" type="button" aria-pressed="false">확인했어요</button>
+        <p class="notice-check__who" id="noticeCheckWho"></p>
+      </div>
+      <div class="notice-actions">
+        <button class="btn-ghost btn-small" id="noticeEditBtn" type="button" hidden>✏️ 수정</button>
+        <button class="btn-ghost btn-small btn-danger" id="noticeDeleteBtn" type="button" hidden>삭제</button>
+      </div>
+    </div>
+
+    <div id="noticeFormView" hidden>
+      <div class="field">
+        <label for="noticeFormTitle">제목 (선택)</label>
+        <input id="noticeFormTitle" type="text" maxlength="60" autocomplete="off" placeholder="예) 이번 주 일정 안내" />
+      </div>
+      <div class="field">
+        <label for="noticeFormBody">내용 <span class="req">*</span></label>
+        <textarea id="noticeFormBody" rows="5" maxlength="1000" placeholder="알릴 내용을 적어 주세요"></textarea>
+      </div>
+      <label class="notice-pin" for="noticeFormPin">
+        <input type="checkbox" id="noticeFormPin" />
+        <span>📌 맨 위에 고정</span>
+      </label>
+      <p class="form-error" id="noticeFormError" hidden></p>
+      <div class="sheet-actions">
+        <button class="btn-primary" id="noticeSaveBtn" type="button">공지 올리기</button>
+        <button class="btn-ghost btn-small" id="noticeCancelBtn" type="button">취소</button>
+      </div>
+      <p class="field-hint" id="noticeFormHint">저장하면 모두의 폰에 바로 떠요.</p>
+    </div>
+  </div>
+</div>
+
+<!-- 🏫 학사일정 (나이스 NEIS) — 학교 검색 → 학사일정 골라 달력에 -->
+<div class="modal" id="neisModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__sheet neis-sheet" role="dialog" aria-labelledby="neisTitle">
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2 id="neisTitle">🏫 학교 학사일정</h2>
+      <button class="sheet-close" id="neisClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <p class="neis-lead">
+      나이스(NEIS) 교육정보 개방 포털의 공식 무료 API로 <b>방학·개학·운동회·시험·재량휴업일·현장체험</b> 같은
+      학사일정을 찾아 달력에 바로 넣어 드려요. 학교마다 색·아이콘과 담당 자녀를 골라 구분할 수 있어요.
+    </p>
+
+    <section class="neis-block">
+      <h3>1️⃣ 학교 찾기</h3>
+      <div class="neis-search-row">
+        <select id="neisOffice" aria-label="시도교육청"></select>
+        <input id="neisQuery" type="text" maxlength="40" placeholder="예) 면목초등학교" autocomplete="off" />
+      </div>
+      <button id="neisSearchBtn" class="btn-primary btn-small neis-search-btn" type="button">🔍 학교 검색</button>
+      <p class="neis-status" id="neisSearchStatus" aria-live="polite" hidden></p>
+      <ul class="neis-results" id="neisResults"></ul>
+    </section>
+
+    <section class="neis-block" id="neisPickBlock" hidden>
+      <h3>2️⃣ 자녀·색·아이콘 · 기간</h3>
+      <p class="neis-picked"><b id="neisPickName">-</b><span id="neisPickMeta"></span></p>
+      <div class="neis-field-label">담당 자녀 (달력에서 자녀 이름·색으로 보여요)</div>
+      <div class="picker neis-kids" id="neisKids"></div>
+      <div class="neis-field-label">학교 색</div>
+      <div class="neis-colors" id="neisColors"></div>
+      <div class="neis-field-label">학교 아이콘</div>
+      <div class="neis-icons" id="neisIcons"></div>
+      <div class="neis-period">
+        <select id="neisYear" aria-label="학년도"></select>
+        <select id="neisMonth" aria-label="기간"></select>
+      </div>
+      <button id="neisFetchBtn" class="btn-primary btn-small neis-search-btn" type="button">📅 학사일정 불러오기</button>
+      <p class="neis-status" id="neisFetchStatus" aria-live="polite" hidden></p>
+      <ul class="neis-preview" id="neisPreview"></ul>
+      <button type="button" class="btn-primary neis-import-btn" id="neisImportBtn" disabled>선택한 0건 달력에 추가</button>
+    </section>
+
+    <section class="neis-block">
+      <h3>📚 등록한 학교</h3>
+      <p class="neis-empty" id="neisSchoolsEmpty">아직 등록한 학교가 없어요 · 위에서 학교를 찾아 학사일정을 넣어 보세요.</p>
+      <ul class="neis-school-list" id="neisSchoolList"></ul>
+    </section>
+
+    <section class="neis-block neis-keyblock">
+      <h3>🔑 나이스 무료 인증키</h3>
+      <p class="neis-keylead">
+        <b>무료 인증키를 입력하면 1년치 전체 학사일정을 자동 연동</b>해요 · 발급은 1분이면 돼요.<br />
+        인증키가 비어 있으면 한 번에 <b>5건만</b> 보이는 제한이 걸려요(오류가 아니에요).
+      </p>
+      <div class="neis-keyrow">
+        <input id="neisKeyInput" type="text" maxlength="120" placeholder="무료 인증키를 붙여넣으면 1년치 전체를 가져와요" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <button id="neisKeySave" class="btn-primary btn-small" type="button">저장</button>
+      </div>
+      <p class="neis-keystate" id="neisKeyState"></p>
+      <button type="button" class="neis-keylink-btn" id="neisKeyLink">🔑 open.neis.go.kr 에서 무료 인증키 1분 만에 발급받기 ›</button>
+      <p class="field-hint">버튼을 누르면 기본 브라우저로 나이스 교육정보 개방 포털이 열려요. 발급받은 키를 위 칸에 붙여넣고 [저장]을 누르면 돼요.</p>
+    </section>
+  </div>
+</div>
+
+<!-- 📥📤 캘린더 파일 (.ics) 가져오기 · 내보내기 -->
+<div class="modal" id="icsModal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__sheet ics-sheet" role="dialog" aria-labelledby="icsTitle">
+    <div class="sheet-bar"></div>
+    <div class="sheet-head">
+      <h2 id="icsTitle">📅 캘린더 파일 (.ics)</h2>
+      <button class="sheet-close" id="icsClose" type="button" aria-label="닫기">✕</button>
+    </div>
+
+    <section class="ics-block" id="icsImportBlock">
+      <h3>📥 기존 캘린더 가져오기 (.ics)</h3>
+      <p class="field-hint">구글 캘린더·애플 캘린더·아이폰에서 내보낸 <b>.ics</b> 파일을 골라 주세요. 파일은 <b>이 기기 안에서만</b> 읽고 서버로 보내지 않아요.</p>
+      <label class="btn-primary btn-small ics-file-btn" for="icsFileInput">📄 .ics 파일 고르기</label>
+      <input id="icsFileInput" type="file" accept=".ics,text/calendar" hidden />
+      <p class="ics-status" id="icsStatus" hidden></p>
+      <div class="ics-preview" id="icsPreview" hidden>
+        <p class="ics-count" id="icsCount"></p>
+        <ul class="ics-list" id="icsList"></ul>
+        <div class="sheet-actions">
+          <button type="button" class="btn-primary" id="icsImportBtn">달력에 추가</button>
+          <button type="button" class="btn-ghost" id="icsCancelBtn">취소</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="ics-block" id="icsExportBlock">
+      <h3>📤 가족 달력 내보내기 (.ics)</h3>
+      <p class="field-hint">지금 이 달력의 일정 <b id="icsEventCount">0</b>건을 표준 .ics 파일로 저장해요. 다른 캘린더 앱에서 가져올 수 있어요.<br />(음력 반복은 그 해의 양력 날짜로 기록하고 메모에 음력 날짜를 적어요.)</p>
+      <div class="guide-actions">
+        <button type="button" class="btn-primary btn-small" id="icsExportBtn">📤 .ics 파일 저장</button>
+        <button type="button" class="btn-ghost btn-small" id="icsShareBtn">💬 텍스트로 공유</button>
+      </div>
+      <p class="ics-status" id="icsExportStatus" hidden></p>
+    </section>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<div class="remind-banner" id="remindBanner" hidden></div>
+
+<script src="firebase-app-compat.js?v=20261118e5"></script>
+<script src="firebase-auth-compat.js?v=20261118e5"></script>
+<script src="firebase-firestore-compat.js?v=20261118e5"></script>
+<script src="firebase-config.js?v=20261224r1"></script>
+<script src="lunar.js?v=20261224r1"></script>
+<script src="vaccines.js?v=20261224r1"></script>
+<script src="notice-cloud.js?v=20261224r1"></script>
+<script src="cloud.js?v=20261224r1"></script>
+<script src="neis-config.js?v=20261224r1"></script>
+<script src="neis.js?v=20261224r1"></script>
+<script src="share.js?v=20261224r1"></script>
+<script src="app.js?v=20261224r1"></script>
+<script src="notice.js?v=20261224r1"></script>
+<script src="voice.js?v=20261224r1"></script>
+<script src="paste.js?v=20261224r1"></script>
+<script src="media.js?v=20261224r1"></script>
+<script src="ics.js?v=20261224r1"></script>
+<script src="extra-cloud.js?v=20261224r1"></script>
+<script src="extra.js?v=20261224r1"></script>
+</body>
+</html>

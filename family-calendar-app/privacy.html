@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+<title>개인정보처리방침 · 우리 가족 달력</title>
+<meta name="theme-color" content="#4f46e5" />
+<style>
+  :root { --brand:#4f46e5; --ink:#1f2430; --sub:#5b6273; --line:#e5e8f0; --bg:#f4f5f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; line-height:1.68; word-break:keep-all; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 28px 18px 64px; }
+  header { background: linear-gradient(135deg,#6366f1,#7c3aed); color:#fff; border-radius: 18px; padding: 26px 22px; margin-bottom: 18px; }
+  header h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.02em; }
+  header p { margin: 0; opacity: .92; font-size: 14px; }
+  nav.toc { background:#fff; border:1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin-bottom: 16px; font-size: 14px; }
+  nav.toc ol { margin: 6px 0 0; padding-left: 20px; columns: 2; column-gap: 22px; }
+  nav.toc a { color: var(--brand); text-decoration: none; }
+  section { background:#fff; border:1px solid var(--line); border-radius: 14px; padding: 18px 18px 6px; margin-bottom: 14px; }
+  h2 { font-size: 17px; margin: 4px 0 10px; }
+  h3 { font-size: 15px; margin: 14px 0 6px; }
+  p, li { font-size: 14px; color: #2c3242; }
+  ul, ol { padding-left: 20px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f7f8fc; white-space: nowrap; }
+  .note { background:#fff8e8; border:1px solid #f3dfb2; border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+  .en { background:#eef2ff; border:1px solid #d7defc; border-radius: 10px; padding: 12px 14px; font-size: 13px; }
+  code { background:#f1f3f9; border-radius: 4px; padding: 1px 5px; font-size: 12.5px; }
+  footer { text-align:center; color:var(--sub); font-size: 13px; margin-top: 20px; }
+  a { color: var(--brand); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>개인정보처리방침 · 우리 가족 달력</h1>
+    <p>가족이 함께 쓰는 달력(음력·반복 일정·생일/기념일 D-day·.ics 파일)이 어떤 정보를 저장하고, 어디에 보관하며, 어떻게 지울 수 있는지 알려 드립니다.</p>
+  </header>
+
+  <nav class="toc" aria-label="차례">
+    <b>차례</b>
+    <ol>
+      <li><a href="#s1">운영자와 문의처</a></li>
+      <li><a href="#s2">저장하는 정보</a></li>
+      <li><a href="#s3">기기에만 남는 정보</a></li>
+      <li><a href="#s4">권한과 쓰임</a></li>
+      <li><a href="#s5">정보가 처리되는 곳</a></li>
+      <li><a href="#s6">보관 기간과 삭제</a></li>
+      <li><a href="#s7">아동·가족 구성원의 정보</a></li>
+      <li><a href="#s8">이용자의 권리</a></li>
+      <li><a href="#s9">보호를 위해 하는 일</a></li>
+      <li><a href="#s10">광고·추적·제3자 제공</a></li>
+      <li><a href="#s11">방침 변경</a></li>
+    </ol>
+  </nav>
+
+  <section>
+    <h2>🔎 한눈에</h2>
+    <ul>
+      <li>이 앱은 <b>가족끼리 일정을 함께 보는 달력</b>(음력 지원·반복 일정·생일/기념일 D-day)입니다. <b>광고 없음 · 추적 없음 · 인앱결제 없음.</b></li>
+      <li>일정·구성원 이름·전화번호·사진은 <b>Google Firebase(Cloud Firestore, 서울 리전)</b>에 저장되어 함께 쓰는 사람의 폰에 함께 나타납니다.</li>
+      <li>로그인은 <b>익명 인증</b>만 씁니다. 이메일·비밀번호·주민등록번호·주소를 받지 않습니다.</li>
+      <li><b>가족 코드</b>를 아는 기기만 같은 달력에 들어올 수 있고, 새 기기는 <b>관리자 승인</b>을 거쳐야 합니다.</li>
+      <li>마이크(음성 입력)와 알림(미리 알림)은 <b>이용자가 직접 허용할 때만</b> 동작합니다.</li>
+      <li><b>.ics 캘린더 파일 가져오기·내보내기</b>는 <b>전부 기기 안에서만</b> 처리합니다. 파일을 서버로 보내지 않고, 가져오기에서 고른 일정만 가족 달력에 저장됩니다.</li>
+      <li><b>나이스 학사일정</b>은 교육정보 개방 포털(open.neis.go.kr)의 공개 API로 학교 이름·학교 코드만 보내 조회합니다. <b>카톡 공유</b>는 이용자가 누를 때만 안드로이드 공유 시트로 내용을 보내고, 공유받은 글은 일정 칸을 채우는 데만 씁니다(저장을 누를 때만 일정으로 저장).</li>
+      <li><b>지우기</b>: 앱에서 직접 지우기 · 앱 삭제 · <a href="mailto:anarita@naver.com">anarita@naver.com</a>으로 요청(늦어도 10일 이내 처리).</li>
+    </ul>
+    <div class="en" lang="en">
+      <b>English summary.</b> <i>Our Family Calendar</i> is a family-shared calendar with lunar dates, repeating events, birthday/anniversary D-day badges and .ics import/export.
+      Data (events, member names, phone numbers, photos) are stored in Google Firebase Cloud Firestore (Seoul region) and shared only with devices approved for your family room.
+      .ics calendar files are parsed and generated entirely on your device — nothing is uploaded.
+      We use Firebase Anonymous Auth only — no email, password, resident number or address. No ads, no tracking, no data selling, no in-app purchases.
+      Optional permissions: microphone (voice input) and notifications (reminders). The optional NEIS school-schedule lookup sends only a school name/code to the Korean public education open API (open.neis.go.kr). The optional share button hands the text you choose to the Android share sheet. To delete data, delete items in the app, uninstall the app, or email <b>anarita@naver.com</b> — we respond within 10 days.
+      This is a summary; the Korean text below is the full policy.
+    </div>
+  </section>
+
+  <section id="s1">
+    <h2>1. 운영자와 문의처</h2>
+    <table>
+      <tbody>
+        <tr><th>서비스 이름</th><td>우리 가족 달력 (안드로이드 앱, 패키지 <code>kr.co.oxpc.familycalendar</code> / 웹앱 <code>anarita82.github.io/family-calendar-app</code>)</td></tr>
+        <tr><th>운영자</th><td>OXPC (우영화) — 서울특별시 강동구, 사업자등록번호 422-07-01663</td></tr>
+        <tr><th>개인정보 문의·삭제 요청</th><td><a href="mailto:anarita@naver.com">anarita@naver.com</a></td></tr>
+        <tr><th>시행일</th><td>2026년 12월 23일</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="s2">
+    <h2>2. 저장하는 정보</h2>
+    <p>앱의 기능을 쓰는 동안 아래 정보가 저장됩니다. <b>모두 이용자가 직접 입력하거나 앱에서 만든 정보</b>이고, 운영자가 따로 수집하거나 다른 곳에서 가져오는 정보는 없습니다.</p>
+    <table>
+      <thead><tr><th>항목</th><th>내용</th><th>저장 위치</th></tr></thead>
+      <tbody>
+        <tr><td>일정</td><td>제목, 날짜·시간, 기간, 카테고리, 담당자, 메모, 준비물 체크 상태, 반복 설정(매주·매월·매년 양력·매년 음력)</td><td>가족 방 · Firebase</td></tr>
+        <tr><td>구성원 정보</td><td>구성원 표시 이름(아빠·엄마·첫째 등), 휴대폰 번호, 인물 사진</td><td>가족 방 · Firebase</td></tr>
+        <tr><td>사진</td><td>인물 사진, 날짜별 사진 앨범에 올린 사진(앱이 크기를 줄여 저장)</td><td>가족 방 · Firebase</td></tr>
+        <tr><td>공지</td><td>가족 공지 제목·내용, 작성자, 확인한 사람·시각</td><td>가족 방 · Firebase</td></tr>
+        <tr><td>이용 기록</td><td>기기 입장 요청, 일정 등록 승인 요청, 신상정보 변경 요청과 승인·거절 기록</td><td>가족 방 · Firebase</td></tr>
+        <tr><td>관리자 PIN</td><td>관리자 화면을 여는 4자리 숫자. <b>PIN 자체가 아니라 변환된 값(해시)만</b> 저장합니다.</td><td>가족 방 · Firebase</td></tr>
+        <tr><td>익명 계정</td><td>Firebase 익명 인증이 만드는 임의의 이용자 ID. 이름·이메일과 연결되지 않습니다.</td><td>Firebase 인증</td></tr>
+        <tr><td>음성 입력<br />(선택)</td><td>말한 내용은 <b>기기의 음성인식 서비스</b>가 글자로 바꾸고, 앱은 그 글자로 일정 칸을 채웁니다. 녹음 파일을 저장하거나 운영자에게 보내지 않습니다.</td><td>저장 안 함(입력한 일정만 저장)</td></tr>
+        <tr><td>검진·예방접종<br />완료 기록 (선택)</td><td>항목별 완료 여부·완료일·메모. 생년월일·성별은 <b>이 기기에만</b> 두고 서버로 보내지 않습니다.</td><td>완료 기록: 가족 방 · Firebase / 생년월일·성별: 이 기기</td></tr>
+        <tr><td>학사일정 (선택)</td><td>등록한 학교 이름·학교 코드·담당 자녀·색·아이콘, 나이스에서 가져온 학사일정(날짜·행사명·내용)</td><td>가족 방 · Firebase · 나이스 공개 정보</td></tr>
+        <tr><td>.ics 파일 (선택)</td><td>이용자가 고른 .ics 파일은 <b>기기 안에서만</b> 읽어 일정을 미리 보여 줍니다. 내보내기는 기기 안에서 파일을 만들어 저장합니다. <b>파일 자체를 서버로 보내지 않습니다.</b> 가져오기를 누른 일정만 다른 일정과 같이 가족 방에 저장됩니다.</td><td>파일: 기기 안 / 가져온 일정: 가족 방 · Firebase</td></tr>
+      </tbody>
+    </table>
+    <p><b>받지 않는 정보</b>: 주민등록번호, 주소, 이메일 주소, 비밀번호, 위치, 연락처 목록, 통화·문자 기록, 결제 카드번호. 앱은 이런 정보를 요구하지 않습니다.</p>
+    <p class="note"><b>수집하지 않는 것 안내</b> — 이 앱은 <b>폰 알림 접근 권한</b>(<code>BIND_NOTIFICATION_LISTENER_SERVICE</code>)을 쓰지 않습니다. 앱을 닫은 뒤 백그라운드에서 다른 앱의 알림·문자를 읽는 기능이 없습니다.</p>
+  </section>
+
+  <section id="s3">
+    <h2>3. 기기에만 남는 정보</h2>
+    <p>아래 정보는 <b>그 폰의 앱 저장 공간에만</b> 있고 서버로 보내지 않습니다.</p>
+    <ul>
+      <li>입력한 가족 코드와, 이 폰을 쓰는 사람(프로필) 선택</li>
+      <li>예약해 둔 미리 알림 목록(앱을 닫아도 알림이 울리도록)</li>
+      <li>위젯에 보여 줄 일정 요약(앱을 열 때 동기화한 내용)</li>
+      <li>검진·예방접종 계산에 쓰는 <b>생년월일·성별</b>, 완료 기록 사본</li>
+      <li>나이스 학사일정 조회용 <b>인증키</b>(이용자가 넣은 경우)와 등록한 학교 목록 사본</li>
+      <li>이 기기에서 추가한 캘린더 목록과 내 이름(추가 캘린더를 쓴 경우)</li>
+      <li>내보낸 .ics 파일: 안드로이드 앱은 <b>다운로드/우리 가족 달력</b> 폴더에, 웹 브라우저는 브라우저의 다운로드 폴더에 저장됩니다.</li>
+      <li>오프라인 이용을 위한 화면·그림 임시 저장(캐시)</li>
+    </ul>
+    <p>앱을 지우면 이 정보는 폰에서 함께 지워집니다. 다만 서버(가족 방)에 저장된 일정 등은 다른 가족이 계속 볼 수 있으므로, 함께 지우려면 6번의 방법을 써 주세요.</p>
+  </section>
+
+  <section id="s4">
+    <h2>4. 권한과 쓰임</h2>
+    <p>안드로이드 앱은 아래 권한만 씁니다. <b>마이크</b>와 <b>알림 표시</b>는 이용자가 직접 허용하지 않으면 동작하지 않습니다.</p>
+    <table>
+      <thead><tr><th>권한</th><th>쓰는 곳</th><th>거부하면</th></tr></thead>
+      <tbody>
+        <tr><td>인터넷 · 네트워크 상태</td><td>가족 달력 화면을 열고 일정을 주고받는 데</td><td>앱을 쓸 수 없음</td></tr>
+        <tr><td>마이크 (선택)</td><td>🎤 말로 입력 — 기기 음성인식으로 일정 칸 채우기</td><td>직접 입력하면 됨</td></tr>
+        <tr><td>알림 표시 (선택)</td><td>일정 미리 알림, 내 담당 새 일정 알림</td><td>알림이 오지 않음</td></tr>
+        <tr><td>알람·리마인더 (선택)</td><td>정한 시각에 미리 알림을 정확히 울리기</td><td>몇 분 늦게 울릴 수 있음</td></tr>
+        <tr><td>부팅 시 자동 실행</td><td>폰을 다시 켜면 예약한 알림을 다시 걸기</td><td>다시 앱을 열 때까지 알림이 걸리지 않음</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>사진 고르기는 안드로이드 <b>시스템 파일 선택기</b>를 그대로 띄우므로 사진 보관함 전체를 읽는 권한을 요청하지 않습니다. (선택한 사진만 앱에 전달됩니다.)</li>
+      <li>.ics 파일 고르기도 기기의 <b>파일 선택기</b>를 그대로 씁니다. 이용자가 고른 파일 하나만 앱에 전달되고, 앱은 그것을 읽어 일정으로 바꾼 뒤 파일 자체는 저장하지 않습니다.</li>
+      <li>위 목록 밖의 권한은 <b>없습니다</b> — 알림 접근 권한, 연락처·위치·문자 권한을 쓰지 않습니다.</li>
+    </ul>
+  </section>
+
+  <section id="s5">
+    <h2>5. 정보가 처리되는 곳</h2>
+    <ul>
+      <li><b>Google Firebase (Google LLC)</b> — Cloud Firestore와 익명 인증. 자료는 <b>서울 리전(asia-northeast3)</b>에 저장됩니다. Google의 처리 방침: <a href="https://firebase.google.com/support/privacy" rel="noopener">firebase.google.com/support/privacy</a></li>
+      <li><b>GitHub Pages (GitHub, Inc.)</b> — 앱 화면(웹앱) 파일을 내려 주는 호스팅. 접속 기록은 GitHub의 방침에 따라 처리될 수 있습니다.</li>
+      <li><b>교육정보 개방 포털(나이스, open.neis.go.kr)</b> — 학교 검색·학사일정 조회를 누를 때만 <b>학교 이름과 학교 코드</b>를 보냅니다. 계정·이름·연락처 같은 개인정보는 보내지 않습니다. (선택한 무료 인증키는 요청 주소에 붙습니다.) 그 응답(학교 이름·주소·학사일정)은 공개 정보입니다.</li>
+      <li><b>공유 시트(카카오톡 등 이용자가 고른 앱)</b> — [카톡으로 공유]·[초대 보내기]·[.ics 텍스트로 공유]를 누를 때만 그 내용(일정 · 초대 코드/링크 · 내보낸 .ics 내용)을 안드로이드 공유 시트로 넘깁니다. 운영자는 그 내용을 따로 보관하지 않습니다.</li>
+      <li><b>외부 공식 사이트</b> — 국민건강보험공단(www.nhis.or.kr)·질병관리청 예방접종도우미(nip.kdca.go.kr)·나이스 인증키 발급 페이지(open.neis.go.kr) 바로가기는 기본 브라우저로 열리며, 그 사이트의 방침이 적용됩니다. 앱은 로그인 정보를 주고받지 않습니다.</li>
+      <li><b>기기의 음성인식 서비스</b> — 음성 입력을 켰을 때만. 기기에 설치된 인식 앱(보통 Google 음성인식)이 말소리를 처리하며, 그 처리는 기기·인식 앱 설정에 따릅니다. 앱은 녹음 파일을 저장하거나 운영자에게 보내지 않습니다.</li>
+      <li><b>기본 브라우저</b> — 앱 안에서 열 수 없는 다른 사이트(예: 구글 로그인을 고를 때)를 열 때. 그 사이트의 방침이 적용됩니다.</li>
+    </ul>
+    <p>운영자는 위 서비스 제공자 외의 제3자에게 이용자 정보를 넘기지 않습니다. Firebase는 이용자를 대신해 저장·인증만 처리하는 <b>서비스 제공업체</b>입니다.</p>
+  </section>
+
+  <section id="s6">
+    <h2>6. 보관 기간과 삭제</h2>
+    <ul>
+      <li><b>보관 기간</b>: 이용자가 지우거나 가족 방에서 나갈 때까지. 그 뒤에는 서버에서 삭제됩니다.</li>
+      <li><b>일정·사진</b>: 앱에서 그 항목을 열어 <b>[삭제]</b> 하면 함께 쓰는 사람의 폰에서 사라집니다.</li>
+      <li><b>가족 코드 바꾸기</b>: 설정 → 가족 코드 변경. 새 코드로 새 방을 만들기 때문에 이전 방은 누구의 폰에서도 열리지 않습니다.</li>
+      <li><b>기기에서 지우기</b>: 앱 삭제, 또는 안드로이드 설정 → 앱 → 우리 가족 달력 → 저장공간 → 데이터 삭제.</li>
+      <li><b>서버 자료 삭제 요청</b>: <a href="mailto:anarita@naver.com">anarita@naver.com</a> 으로 알려 주시면 확인 후 지체 없이(늦어도 10일 이내) 삭제하고 결과를 알려 드립니다. 이때 가족 코드(또는 방 이름)를 함께 알려 주시면 더 빨리 처리할 수 있습니다.</li>
+      <li><b>위젯·알림 예약·오프라인 캐시·내보낸 .ics 파일</b>: 앱을 지우면 폰의 앱 저장 공간에서 사라집니다. 다운로드 폴더에 저장한 .ics 파일은 이용자가 파일 관리자에서 직접 지워 주세요.</li>
+    </ul>
+  </section>
+
+  <section id="s7">
+    <h2>7. 아동·가족 구성원의 정보</h2>
+    <ul>
+      <li>이 앱은 <b>가족이 함께 쓰는 달력</b>이라 가족 중 미성년 자녀의 표시 이름·일정·사진이 들어갈 수 있습니다. 이 정보는 <b>보호자(가족 관리자)가 직접 입력·관리</b>합니다. 만 14세 미만 아동의 정보는 보호자의 동의를 받은 것으로 보고 처리합니다.</li>
+      <li>가족 구성원의 휴대폰 번호는 이용자가 직접 입력한 경우에만 저장되며, 구성원 목록에서 바로 전화 걸기에 쓰입니다.</li>
+      <li>앱은 아동을 겨냥한 광고·프로필링을 하지 않습니다.</li>
+    </ul>
+  </section>
+
+  <section id="s8">
+    <h2>8. 이용자의 권리</h2>
+    <p>이용자(그 보호자 포함)는 언제든지 자신의 정보를 <b>열람·정정·삭제</b>하고 <b>처리 정지</b>를 요청할 수 있습니다.</p>
+    <ul>
+      <li>이름·전화번호: 앱의 🙋 내 정보 / 관리자 설정에서 직접 고칩니다.</li>
+      <li>일정·사진: 앱에서 직접 지웁니다.</li>
+      <li>그 밖의 요청: <a href="mailto:anarita@naver.com">anarita@naver.com</a> — 본인 확인 후 10일 이내에 처리하고 결과를 알려 드립니다.</li>
+    </ul>
+  </section>
+
+  <section id="s9">
+    <h2>9. 보호를 위해 하는 일</h2>
+    <ul>
+      <li>앱과 서버 사이 통신은 <b>HTTPS로만</b> 합니다(평문 통신 차단).</li>
+      <li>서버 자료는 <b>승인된 기기(익명 로그인)</b>에서만 열리며, 방은 <b>가족 코드</b>로 구분됩니다. 방 목록 조회는 막혀 있습니다.</li>
+      <li>새 기기가 가족 달력에 들어오려면 <b>관리자 승인</b>이 필요합니다. 내보낸 기기는 서버에서 차단됩니다.</li>
+      <li>관리자 PIN은 <b>변환한 값만</b> 저장하고, 최초 사용 시 직접 정합니다. 5번 틀리면 1분 잠깁니다.</li>
+      <li>웹앱에는 엄격한 <b>콘텐츠 보안 정책(CSP)</b>을 적용했고, 앱은 우리 웹앱 주소에서만 동작합니다. 앱은 백업(<code>allowBackup=false</code>)과 디버그(<code>debuggable=false</code>)를 끄고 배포합니다.</li>
+      <li>가족 코드는 가족 밖으로 알려 주지 마세요. 코드를 아는 사람은 승인을 거쳐야 들어올 수 있지만, 코드가 새었다면 설정에서 <b>가족 코드를 바꾸면</b> 됩니다.</li>
+    </ul>
+  </section>
+
+  <section id="s10">
+    <h2>10. 광고·추적·제3자 제공</h2>
+    <ul>
+      <li>앱에는 <b>광고가 없고</b>, 이용 행동을 분석하는 <b>추적 도구를 넣지 않았습니다.</b></li>
+      <li><b>인앱결제가 없습니다</b> — 스토어에서 한 번 결제하면 추가 결제를 요구하지 않습니다.</li>
+      <li>이용자 정보를 <b>팔거나 마케팅에 쓰지 않습니다.</b></li>
+      <li>법령에 따라 수사기관이 적법하게 요청하는 경우를 빼고는 외부에 제공하지 않습니다.</li>
+    </ul>
+  </section>
+
+  <section id="s11">
+    <h2>11. 방침 변경</h2>
+    <p>내용이 바뀌면 이 페이지에 <b>바뀐 날짜와 내용</b>을 적어 공지합니다. 이용자의 권리에 중요한 변경은 앱 화면에서도 알려 드립니다.</p>
+    <ul>
+      <li>공고일: 2026년 12월 23일</li>
+      <li>시행일: 2026년 12월 23일</li>
+      <li>2026-12-23 개정 (v1.2.0): 순수 가족 달력으로 정리했습니다 — 가족 달력과 무관한 기능과 정보 항목을 모두 덜어 냈습니다. .ics 캘린더 파일 가져오기·내보내기(기기 안에서만 처리)와 생일·기념일 D-day, 담당자 필터 안내를 추가했습니다.</li>
+      <li>2026-12-23 개정 (v1.1.0): 나이스(NEIS) 학사일정 조회, 검진·예방접종 완료 기록, 카톡 공유·공유받기 기능의 정보 처리 안내를 추가했습니다.</li>
+    </ul>
+  </section>
+
+  <footer>
+    우리 가족 달력 · 운영 OXPC (우영화) · <a href="mailto:anarita@naver.com">anarita@naver.com</a><br />
+    <a href="./">← 달력으로 돌아가기</a>
+  </footer>
+</div>
+</body>
+</html>
